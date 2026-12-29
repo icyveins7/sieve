@@ -36,5 +36,81 @@ std::size_t cubic_bspline_n_coef(std::size_t n, std::size_t h);
 template <typename T>
 void cubic_phase_table(std::size_t h, std::vector<T>& phase_v);
 
+/**
+ * @brief Fill the h×10 upper-triangle products of the phase table.
+ *
+ * @detail `phase_t[10 p + k]` is `v[a] v[b]` for pair `k` at phase `p`.
+ * The pairs are `(0,0), (0,1), (0,2), (0,3), (1,1), (1,2), (1,3),
+ * (2,2), (2,3), (3,3)`.
+ *
+ * @tparam T  Floating-point calculation type.
+ *
+ * @param[in]  phase_v  Phase basis values, length 4 h.
+ * @param[in]  h        Positive integer knot spacing.
+ * @param[out] phase_t  Upper-triangle products, length 10 h.
+ */
+template <typename T>
+void cubic_phase_products(const std::vector<T>& phase_v,
+                          std::size_t h,
+                          std::vector<T>& phase_t);
+
+/**
+ * @brief Assemble Bᵀ W B from the phase products, one interval at a time.
+ *
+ * @detail Cubic B-splines overlap only when |i − j| ≤ 3, so the Gram
+ * matrix has half-bandwidth 3. The layout matches
+ * `cholesky_band_solve<T, 3>`. Interval `j` starts at sample `j h`.
+ * The last interval may be shorter than `h`.
+ *
+ * @tparam T  Floating-point calculation type.
+ *
+ * @param[in]  phase_t  Phase products, length 10 h.
+ * @param[in]  w        Sample weights, length N.
+ * @param[in]  h        Positive integer knot spacing.
+ * @param[out] ab       Upper band storage, length 4 K.
+ */
+template <typename T>
+void assemble_btwb(const std::vector<T>& phase_t,
+                   const std::vector<T>& w,
+                   std::size_t h,
+                   std::vector<T>& ab);
+
+/**
+ * @brief Assemble the right-hand side Bᵀ W x from the phase table.
+ *
+ * @tparam T  Floating-point calculation type.
+ *
+ * @param[in]  phase_v  Phase basis values, length 4 h.
+ * @param[in]  w        Sample weights, length N.
+ * @param[in]  x        Observations, length N.
+ * @param[in]  h        Positive integer knot spacing.
+ * @param[out] rhs      Bᵀ W x, length K.
+ */
+template <typename T>
+void assemble_btwx(const std::vector<T>& phase_v,
+                   const std::vector<T>& w,
+                   const std::vector<T>& x,
+                   std::size_t h,
+                   std::vector<T>& rhs);
+
+/**
+ * @brief Evaluate b = B θ from the phase table.
+ *
+ * @detail `b` must already have length N. Sample `i` uses interval
+ * `i / h` and phase `i mod h`.
+ *
+ * @tparam T  Floating-point calculation type.
+ *
+ * @param[in]  phase_v  Phase basis values, length 4 h.
+ * @param[in]  h        Positive integer knot spacing.
+ * @param[in]  theta    Coefficient vector, length K.
+ * @param[out] b        Background on the N samples.
+ */
+template <typename T>
+void apply_bspline(const std::vector<T>& phase_v,
+                   std::size_t h,
+                   const std::vector<T>& theta,
+                   std::vector<T>& b);
+
 }  // namespace detail
 }  // namespace sv
