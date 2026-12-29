@@ -25,6 +25,59 @@ void cholesky_band_solve(const std::vector<T>& ab,
     return;
   }
 
+  if constexpr (KD == 2) {
+    // Same unrolled pentadiagonal factor as the previous dedicated solver.
+    std::vector<T> l0(n);
+    std::vector<T> l1(n > 0 ? n - 1 : 0);
+    std::vector<T> l2(n > 1 ? n - 2 : 0);
+    for (std::size_t i = 0; i < n; ++i) {
+      T s = ab[2 + i * 3];
+      if (i >= 1) {
+        s -= l1[i - 1] * l1[i - 1];
+      }
+      if (i >= 2) {
+        s -= l2[i - 2] * l2[i - 2];
+      }
+      if (!(s > T(0))) {
+        throw std::runtime_error("banded Cholesky failed: non-positive pivot");
+      }
+      l0[i] = std::sqrt(s);
+      if (i + 1 < n) {
+        T t = ab[1 + (i + 1) * 3];
+        if (i >= 1) {
+          t -= l1[i - 1] * l2[i - 1];
+        }
+        l1[i] = t / l0[i];
+      }
+      if (i + 2 < n) {
+        l2[i] = ab[(i + 2) * 3] / l0[i];
+      }
+    }
+    std::vector<T> y(n);
+    for (std::size_t i = 0; i < n; ++i) {
+      T s = rhs[i];
+      if (i >= 1) {
+        s -= l1[i - 1] * y[i - 1];
+      }
+      if (i >= 2) {
+        s -= l2[i - 2] * y[i - 2];
+      }
+      y[i] = s / l0[i];
+    }
+    x.resize(n);
+    for (std::size_t i = n; i-- > 0;) {
+      T s = y[i];
+      if (i + 1 < n) {
+        s -= l1[i] * x[i + 1];
+      }
+      if (i + 2 < n) {
+        s -= l2[i] * x[i + 2];
+      }
+      x[i] = s / l0[i];
+    }
+    return;
+  }
+
   const std::size_t ld = static_cast<std::size_t>(KD + 1);
   const std::size_t kd = static_cast<std::size_t>(KD);
   // Lower factor: column j stores L[j,j] on row 0 and L[j+d,j] on row d.
