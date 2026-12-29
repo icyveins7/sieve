@@ -75,11 +75,42 @@ void lapack_pbsv(int n, int kd, double* ab, int ldab, double* b, int* info) {
 }
 
 /**
- * @brief Solve a symmetric positive-definite banded system.
+ * @brief Banded SPD solve that reuses caller-owned factor workspace.
  *
  * @detail Same computation as `scipy.linalg.solveh_banded` (`?pbsv`) with
  * `UPLO = 'U'`. `?pbsv` overwrites its band and right-hand side, so both
- * are copied first.
+ * are copied into `factor` and `x` first.
+ *
+ * @param[in]  ab      Upper band storage of A, length (KD+1) N.
+ * @param[in]  rhs     Right-hand side, length N.
+ * @param[out] x       Solution of A x = rhs, length N.
+ * @param[out] factor  Copy of `ab`, overwritten by the LAPACK factor.
+ * @param[out] y       Copy of `rhs`. LAPACK writes the solution into `x`.
+ */
+template <typename T, int KD>
+void cholesky_band_solve(const std::vector<T>& ab,
+                         const std::vector<T>& rhs,
+                         std::vector<T>& x,
+                         std::vector<T>& factor,
+                         std::vector<T>& y) {
+  const int n = static_cast<int>(rhs.size());
+  if (n == 0) {
+    x.clear();
+    return;
+  }
+
+  factor = ab;
+  y = rhs;
+  x = y;
+  int info = 0;
+  lapack_pbsv(n, KD, factor.data(), KD + 1, x.data(), &info);
+  if (info != 0) {
+    throw std::runtime_error("banded Cholesky failed: non-positive pivot");
+  }
+}
+
+/**
+ * @brief Solve a symmetric positive-definite banded system.
  *
  * @param[in]  ab   Upper band storage of A, length (KD+1) N.
  * @param[in]  rhs  Right-hand side, length N.
@@ -89,19 +120,9 @@ template <typename T, int KD>
 void cholesky_band_solve(const std::vector<T>& ab,
                          const std::vector<T>& rhs,
                          std::vector<T>& x) {
-  const int n = static_cast<int>(rhs.size());
-  if (n == 0) {
-    x.clear();
-    return;
-  }
-
-  std::vector<T> factor = ab;
-  x = rhs;
-  int info = 0;
-  lapack_pbsv(n, KD, factor.data(), KD + 1, x.data(), &info);
-  if (info != 0) {
-    throw std::runtime_error("banded Cholesky failed: non-positive pivot");
-  }
+  std::vector<T> factor;
+  std::vector<T> y;
+  cholesky_band_solve<T, KD>(ab, rhs, x, factor, y);
 }
 
 template void cholesky_band_solve<float, 2>(const std::vector<float>&,
@@ -115,6 +136,27 @@ template void cholesky_band_solve<float, 3>(const std::vector<float>&,
                                             std::vector<float>&);
 template void cholesky_band_solve<double, 3>(const std::vector<double>&,
                                              const std::vector<double>&,
+                                             std::vector<double>&);
+
+template void cholesky_band_solve<float, 2>(const std::vector<float>&,
+                                            const std::vector<float>&,
+                                            std::vector<float>&,
+                                            std::vector<float>&,
+                                            std::vector<float>&);
+template void cholesky_band_solve<double, 2>(const std::vector<double>&,
+                                             const std::vector<double>&,
+                                             std::vector<double>&,
+                                             std::vector<double>&,
+                                             std::vector<double>&);
+template void cholesky_band_solve<float, 3>(const std::vector<float>&,
+                                            const std::vector<float>&,
+                                            std::vector<float>&,
+                                            std::vector<float>&,
+                                            std::vector<float>&);
+template void cholesky_band_solve<double, 3>(const std::vector<double>&,
+                                             const std::vector<double>&,
+                                             std::vector<double>&,
+                                             std::vector<double>&,
                                              std::vector<double>&);
 
 }  // namespace detail

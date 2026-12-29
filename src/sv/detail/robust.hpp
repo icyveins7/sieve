@@ -109,6 +109,29 @@ void cholesky_band_solve(const std::vector<T>& ab,
                          std::vector<T>& x);
 
 /**
+ * @brief Banded SPD solve that reuses caller-owned factor workspace.
+ *
+ * @detail Same factorisation as the three-argument solve. `factor` and
+ * `y` are resized only when their length is wrong, so a P-spline fit
+ * can keep them across iterations.
+ *
+ * @tparam T   Floating-point calculation type.
+ * @tparam KD  Number of superdiagonals.
+ *
+ * @param[in]  ab      Upper band storage of A, length (KD+1) N.
+ * @param[in]  rhs     Right-hand side, length N.
+ * @param[out] x       Solution of A x = rhs, length N.
+ * @param[out] factor  Factor workspace, length (KD+1) N.
+ * @param[out] y       Forward-substitution workspace, length N.
+ */
+template <typename T, int KD>
+void cholesky_band_solve(const std::vector<T>& ab,
+                         const std::vector<T>& rhs,
+                         std::vector<T>& x,
+                         std::vector<T>& factor,
+                         std::vector<T>& y);
+
+/**
  * @brief Weighted Whittaker solve (diag(w) + λ D₂ᵀ D₂) b = w ⊙ x.
  *
  * @detail Builds the pentadiagonal bands from the closed-form Gram bands
