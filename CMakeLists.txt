@@ -21,3 +21,9 @@ target_include_directories(sieve
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 target_compile_features(sieve PUBLIC cxx_std_17)
+
+option(SIEVE_BUILD_EXAMPLES "Build example programs" ON)
+if(SIEVE_BUILD_EXAMPLES)
+  add_executable(huber_irls_example examples/huber_irls.cpp)
+  target_link_libraries(huber_irls_example PRIVATE sieve)
+endif()
