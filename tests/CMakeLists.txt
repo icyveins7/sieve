@@ -3,6 +3,7 @@ add_executable(sieve_tests
   test_cutoff.cpp
   test_banded.cpp
   test_bspline.cpp
+  test_pspline_irls.cpp
 )
 target_link_libraries(sieve_tests PRIVATE sieve Catch2::Catch2WithMain)
 target_include_directories(sieve_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
