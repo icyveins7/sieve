@@ -6,9 +6,17 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+option(SIEVE_USE_LAPACK "Use LAPACK for the banded SPD solve" OFF)
+
+set(SIEVE_BANDED_SOLVER src/sv/detail/banded_raw.cpp)
+if(SIEVE_USE_LAPACK)
+  find_package(LAPACK REQUIRED)
+  set(SIEVE_BANDED_SOLVER src/sv/detail/banded_lapack.cpp)
+endif()
+
 add_library(sieve
   src/sv/detail/robust.cpp
-  src/sv/detail/banded_raw.cpp
+  ${SIEVE_BANDED_SOLVER}
   src/sv/irls/huber.cpp
   src/sv/irls/huber_tukey.cpp
 )
@@ -20,6 +28,10 @@ target_include_directories(sieve
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 target_compile_features(sieve PUBLIC cxx_std_17)
+if(SIEVE_USE_LAPACK)
+  target_compile_definitions(sieve PRIVATE SIEVE_USE_LAPACK)
+  target_link_libraries(sieve PUBLIC ${LAPACK_LIBRARIES})
+endif()
 
 option(SIEVE_BUILD_EXAMPLES "Build example programs" ON)
 if(SIEVE_BUILD_EXAMPLES)
