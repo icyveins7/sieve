@@ -6,8 +6,6 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-# Internal helpers (pentadiagonal Cholesky, MAD, IRLS weights) live in the
-# library from the first commit; Huber / HuberTukey sources are added later.
 add_library(sieve
   src/sv/detail/robust.cpp
   src/sv/irls/huber.cpp
@@ -26,4 +24,17 @@ option(SIEVE_BUILD_EXAMPLES "Build example programs" ON)
 if(SIEVE_BUILD_EXAMPLES)
   add_executable(huber_irls_example examples/huber_irls.cpp)
   target_link_libraries(huber_irls_example PRIVATE sieve)
+endif()
+
+option(SIEVE_BUILD_TESTS "Build Catch2 tests" OFF)
+if(SIEVE_BUILD_TESTS)
+  find_package(Catch2 3 QUIET)
+  if(NOT Catch2_FOUND)
+    message(FATAL_ERROR
+      "SIEVE_BUILD_TESTS=ON requires Catch2 3, which was not found. "
+      "Install Catch2 (package catch2 / libcatch2-dev) or set Catch2_DIR "
+      "to the directory that contains Catch2Config.cmake.")
+  endif()
+  enable_testing()
+  add_subdirectory(tests)
 endif()
