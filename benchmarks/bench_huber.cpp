@@ -1,6 +1,8 @@
 #include <sv/irls/constants.hpp>
 #include <sv/irls/huber.hpp>
+#include <sv/irls/huber_pspline.hpp>
 #include <sv/irls/huber_tukey.hpp>
+#include <sv/irls/huber_tukey_pspline.hpp>
 
 #include <catch2/benchmark/catch_benchmark.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -18,6 +20,7 @@ constexpr double kSigma = 0.1;
 // used for float and double. 6λ = 30 is far below 2^24, so float32
 // still resolves the data term of I + λ D2^T D2.
 constexpr double kLambda = 5.0;
+constexpr std::size_t kKnotSpacing = 10;
 constexpr int kMaxIter = 10;
 constexpr unsigned kSeed = 1;
 constexpr double kSanityTol = 1e-3;
@@ -60,10 +63,11 @@ std::vector<T> make_input(std::size_t n, T sigma) {
  * produce a silent timing. Uses the same λ, thresholds and iteration
  * count as the benchmark.
  *
- * @param[in] n         Series length.
- * @param[in] use_tukey If true, check `HuberTukey`; otherwise check `Huber`.
+ * @param[in] n           Series length.
+ * @param[in] use_tukey   If true, check the Tukey finish.
+ * @param[in] use_pspline If true, check the P-spline classes.
  */
-void check_float_matches_double(std::size_t n, bool use_tukey) {
+void check_float_matches_double(std::size_t n, bool use_tukey, bool use_pspline) {
   const std::vector<float> xf = make_input(n, static_cast<float>(kSigma));
   const std::vector<double> xd = make_input(n, kSigma);
   const float sigma_f = static_cast<float>(kSigma);
@@ -73,7 +77,22 @@ void check_float_matches_double(std::size_t n, bool use_tukey) {
   const double c_d = sv::irls::kTukeyC95 * kSigma;
   std::vector<float> bf;
   std::vector<double> bd;
-  if (use_tukey) {
+  if (use_pspline && use_tukey) {
+    bf = sv::irls::HuberTukeyPSpline<float>(static_cast<float>(kLambda), delta_f,
+                                            c_f, kKnotSpacing, false, kMaxIter,
+                                            0.0f)
+             .fit(xf);
+    bd = sv::irls::HuberTukeyPSpline<double>(kLambda, delta_d, c_d, kKnotSpacing,
+                                             false, kMaxIter, 0.0)
+             .fit(xd);
+  } else if (use_pspline) {
+    bf = sv::irls::HuberPSpline<float>(static_cast<float>(kLambda), delta_f,
+                                       kKnotSpacing, false, kMaxIter, 0.0f)
+             .fit(xf);
+    bd = sv::irls::HuberPSpline<double>(kLambda, delta_d, kKnotSpacing, false,
+                                        kMaxIter, 0.0)
+             .fit(xd);
+  } else if (use_tukey) {
     bf = sv::irls::HuberTukey<float>(static_cast<float>(kLambda), delta_f, c_f,
                                      false, kMaxIter, 0.0f)
              .fit(xf);
@@ -105,24 +124,35 @@ void check_float_matches_double(std::size_t n, bool use_tukey) {
  * A HuberTukey fit does that Huber stage and then 10 Tukey iterations:
  * 10 Huber + 10 Tukey.
  *
- * @param[in] n         Series length.
- * @param[in] type_name `"float"` or `"double"`, used in the benchmark name.
- * @param[in] use_tukey If true, time `HuberTukey`; otherwise time `Huber`.
+ * @param[in] n           Series length.
+ * @param[in] type_name   `"float"` or `"double"`, used in the benchmark name.
+ * @param[in] use_tukey   If true, time the Tukey finish.
+ * @param[in] use_pspline If true, time the P-spline classes with h = 10.
  */
 template <typename T>
-void bench_fit(std::size_t n, const char* type_name, bool use_tukey) {
+void bench_fit(std::size_t n, const char* type_name, bool use_tukey,
+               bool use_pspline) {
   const T sigma = static_cast<T>(kSigma);
   const std::vector<T> x = make_input(n, sigma);
   const T lambda = static_cast<T>(kLambda);
   const T delta = static_cast<T>(sv::irls::kHuberK95) * sigma;
   const T c = static_cast<T>(sv::irls::kTukeyC95) * sigma;
   const T tol = T(0);
-  const std::string name = std::string(use_tukey ? "HuberTukey" : "Huber") +
-                           " " + type_name + " N=" + std::to_string(n) +
-                           " K=" + std::to_string(kMaxIter);
+  const char* cls = use_pspline ? (use_tukey ? "HuberTukeyPSpline" : "HuberPSpline")
+                                : (use_tukey ? "HuberTukey" : "Huber");
+  const std::string name = std::string(cls) + " " + type_name + " N=" +
+                           std::to_string(n) + " K=" + std::to_string(kMaxIter);
 
   BENCHMARK_ADVANCED(name.c_str())(Catch::Benchmark::Chronometer meter) {
-    if (use_tukey) {
+    if (use_pspline && use_tukey) {
+      const sv::irls::HuberTukeyPSpline<T> smoother(lambda, delta, c, kKnotSpacing,
+                                                    false, kMaxIter, tol);
+      meter.measure([&] { return smoother.fit(x); });
+    } else if (use_pspline) {
+      const sv::irls::HuberPSpline<T> smoother(lambda, delta, kKnotSpacing, false,
+                                               kMaxIter, tol);
+      meter.measure([&] { return smoother.fit(x); });
+    } else if (use_tukey) {
       const sv::irls::HuberTukey<T> smoother(lambda, delta, c, false, kMaxIter,
                                              tol);
       meter.measure([&] { return smoother.fit(x); });
@@ -136,23 +166,26 @@ void bench_fit(std::size_t n, const char* type_name, bool use_tukey) {
 }  // namespace
 
 /**
- * @brief Time Huber and HuberTukey `fit()` at a fixed IRLS iteration count.
+ * @brief Time Whittaker and P-spline `fit()` at a fixed IRLS iteration count.
  *
  * @detail Measures mean time per fit for N in {1000, 10000, 100000,
- * 1000000}, float and double, and both smoothers. λ = 5 for every
- * case. tol = 0 and max_iter = 10 force exactly 10 Huber iterations,
- * or 10 Huber + 10 Tukey iterations. Before timing, each float fit is
- * checked to be finite and close to the matching double fit. Input
- * generation and the sanity check are excluded from the timed region.
+ * 1000000}, float and double, and the four smoothers. λ = 5 for every
+ * case. P-spline cases use knot spacing h = 10. tol = 0 and
+ * max_iter = 10 force exactly 10 Huber iterations, or 10 Huber + 10
+ * Tukey iterations. Before timing, each float fit is checked to be
+ * finite and close to the matching double fit. Input generation and
+ * the sanity check are excluded from the timed region.
  */
 TEST_CASE("Huber and HuberTukey fixed-iteration fit benchmarks", "[benchmark]") {
   const std::size_t sizes[] = {1000, 10000, 100000, 1000000};
   for (const std::size_t n : sizes) {
-    check_float_matches_double(n, false);
-    check_float_matches_double(n, true);
-    bench_fit<float>(n, "float", false);
-    bench_fit<float>(n, "float", true);
-    bench_fit<double>(n, "double", false);
-    bench_fit<double>(n, "double", true);
+    for (const bool use_pspline : {false, true}) {
+      check_float_matches_double(n, false, use_pspline);
+      check_float_matches_double(n, true, use_pspline);
+      bench_fit<float>(n, "float", false, use_pspline);
+      bench_fit<float>(n, "float", true, use_pspline);
+      bench_fit<double>(n, "double", false, use_pspline);
+      bench_fit<double>(n, "double", true, use_pspline);
+    }
   }
 }
