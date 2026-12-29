@@ -124,30 +124,17 @@ void solve_weighted(const std::vector<T>& x,
   std::vector<T> k_od2;
   gram_d2_bands(n, k_diag, k_od1, k_od2);
 
-  std::vector<T> diag(n);
-  std::vector<T> od1(n - 1);
-  std::vector<T> od2(n - 2);
   std::vector<T> rhs(n);
-  for (std::size_t i = 0; i < n; ++i) {
-    diag[i] = w[i] + lambda * k_diag[i];
-    rhs[i] = w[i] * x[i];
-  }
-  for (std::size_t i = 0; i + 1 < n; ++i) {
-    od1[i] = lambda * k_od1[i];
-  }
-  for (std::size_t i = 0; i + 2 < n; ++i) {
-    od2[i] = lambda * k_od2[i];
-  }
-
   // Upper band storage, KD = 2, leading dimension 3.
   std::vector<T> ab(3 * n, T(0));
   for (std::size_t j = 0; j < n; ++j) {
-    ab[2 + j * 3] = diag[j];
+    ab[2 + j * 3] = w[j] + lambda * k_diag[j];
+    rhs[j] = w[j] * x[j];
     if (j >= 1) {
-      ab[1 + j * 3] = od1[j - 1];
+      ab[1 + j * 3] = lambda * k_od1[j - 1];
     }
     if (j >= 2) {
-      ab[j * 3] = od2[j - 2];
+      ab[j * 3] = lambda * k_od2[j - 2];
     }
   }
   cholesky_band_solve<T, 2>(ab, rhs, b);
