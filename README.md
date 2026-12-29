@@ -1,0 +1,66 @@
+# sieve
+
+A C++ library implementing classical anomaly detection methods.
+
+## Methods
+
+- IRLS (iteratively reweighted least squares) robust smoothing, namespace `sv::irls`
+  - `Huber`: Whittaker smoother that replaces the quadratic data term with Huber's loss and solves by IRLS.
+  - `HuberTukey`: Huber fit, then Tukey biweight IRLS from that start. Residuals beyond the Tukey cutoff get a near-zero weight.
+
+## Build
+
+CMake 3.16 or newer, a C++17 compiler, and Ninja:
+
+```
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+```
+
+Run the example (built by default):
+
+```
+./build/huber_irls_example
+```
+
+Build and run the tests (Catch2 v3):
+
+```
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSIEVE_BUILD_TESTS=ON
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+The test binary is also `./build/tests/sieve_tests`.
+
+## Options
+
+| Option | Default | Description | Needs |
+| --- | --- | --- | --- |
+| `SIEVE_BUILD_EXAMPLES` | `ON` | Build example programs | — |
+| `SIEVE_BUILD_TESTS` | `OFF` | Build Catch2 tests | Catch2 v3 |
+| `SIEVE_BUILD_BENCHMARKS` | `OFF` | Build Catch2 benchmarks | Catch2 v3 |
+| `SIEVE_USE_LAPACK` | `OFF` | Use LAPACK for the banded SPD solve | LAPACK / OpenBLAS |
+
+Enable options with `-D`:
+
+```
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSIEVE_BUILD_TESTS=ON
+```
+
+Leave `SIEVE_USE_LAPACK` off. The built-in pentadiagonal solver is faster for this problem; see [benchmarks/BENCHMARKS.md](benchmarks/BENCHMARKS.md).
+
+## Usage
+
+```cpp
+#include <sv/irls/huber.hpp>
+#include <vector>
+
+const std::vector<double> x{1.0, 2.0, 13.0, 4.0};
+const sv::irls::Huber<double> huber(10.0, 1.0);
+const std::vector<double> b = huber.fit(x);
+```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
