@@ -186,6 +186,33 @@ constexpr T default_irls_tol() noexcept {
 }
 
 /**
+ * @brief Shared IRLS loop for a weighted Whittaker smoother.
+ *
+ * @detail Starts from `b0` or from the ordinary Whittaker fit, then
+ * repeatedly freezes weights at the current residual and solves the
+ * pentadiagonal system until the infinity-norm background change is
+ * below `tol` or `max_iter` is reached.
+ *
+ * @param[in]  x          Observations.
+ * @param[in]  lambda     Whittaker stiffness λ.
+ * @param[in]  b0         Warm start, or empty to start from Whittaker.
+ * @param[in]  max_iter   Maximum reweighted solves.
+ * @param[in]  tol        Infinity-norm stopping tolerance.
+ * @param[in]  floor      Lower bound applied to every weight.
+ * @param[in]  weight_fn  Callable that fills weights from residuals.
+ * @param[out] b          Fitted background.
+ */
+template <typename T, typename WeightFn>
+void irls_loop(const std::vector<T>& x,
+               T lambda,
+               const std::vector<T>& b0,
+               int max_iter,
+               T tol,
+               T floor,
+               WeightFn weight_fn,
+               std::vector<T>& b);
+
+/**
  * @brief Huber IRLS Whittaker smoother.
  *
  * @detail Starts from the ordinary Whittaker fit (all weights 1). Each

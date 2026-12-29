@@ -268,15 +268,8 @@ void tukey_weights(const std::vector<T>& r,
   }
 }
 
-namespace {
-
 /**
  * @brief Shared IRLS loop for a weighted Whittaker smoother.
- *
- * @detail Starts from `b0` or from the ordinary Whittaker fit, then
- * repeatedly freezes weights at the current residual and solves the
- * pentadiagonal system until the infinity-norm background change is
- * below `tol` or `max_iter` is reached.
  *
  * @param[in]  x          Observations.
  * @param[in]  lambda     Whittaker stiffness λ.
@@ -335,8 +328,6 @@ void irls_loop(const std::vector<T>& x,
     }
   }
 }
-
-}  // namespace
 
 /**
  * @brief Huber IRLS Whittaker smoother.
