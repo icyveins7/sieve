@@ -88,3 +88,38 @@ TEST_CASE("Banded Cholesky KD=3 matches a dense seven-diagonal solve",
     REQUIRE_THAT(got[i], Catch::Matchers::WithinAbs(expect[i], 1e-12));
   }
 }
+
+/**
+ * @brief Dedicated KD = 3 solve matches the generic loop and the dense reference.
+ *
+ * @detail Uses the same 6×6 seven-diagonal system as the KD = 3 test.
+ * Asserts the dedicated solve, the generic reference loop, and the
+ * dense solution agree to 1e-12 absolute.
+ */
+TEST_CASE("KD=3 dedicated solve matches the generic loop and dense reference",
+          "[banded]") {
+  const std::vector<double> ab{
+      0.0, 0.0, 0.0, 8.0, 0.0, 0.0, -1.5, 8.0, 0.0, -0.7, -1.5, 8.0,
+      0.4, -0.7, -1.5, 8.0, 0.4, -0.7, -1.5, 8.0, 0.4, -0.7, -1.5, 8.0,
+  };
+  const std::vector<double> rhs{1.0, -2.0, 3.0, 0.5, -1.0, 4.0};
+  const std::vector<double> expect{
+      0.1215718368678509, -0.1459645017260517, 0.3673094472274628,
+      0.1639879138183478, 0.0395736990605687,  0.5034035386715889,
+  };
+  std::vector<double> dedicated;
+  std::vector<double> generic;
+  std::vector<double> factor_a;
+  std::vector<double> factor_b;
+  std::vector<double> y_a;
+  std::vector<double> y_b;
+  sv::detail::cholesky_band_solve<double, 3>(ab, rhs, dedicated, factor_a, y_a);
+  sv::detail::cholesky_band_solve_generic<double, 3>(ab, rhs, generic, factor_b,
+                                                     y_b);
+  REQUIRE(dedicated.size() == expect.size());
+  REQUIRE(generic.size() == expect.size());
+  for (std::size_t i = 0; i < expect.size(); ++i) {
+    REQUIRE_THAT(dedicated[i], Catch::Matchers::WithinAbs(expect[i], 1e-12));
+    REQUIRE_THAT(dedicated[i], Catch::Matchers::WithinAbs(generic[i], 1e-12));
+  }
+}
