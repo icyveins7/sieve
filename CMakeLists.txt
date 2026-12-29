@@ -21,6 +21,7 @@ add_library(sieve
   ${SIEVE_BANDED_SOLVER}
   src/sv/irls/huber.cpp
   src/sv/irls/huber_tukey.cpp
+  src/sv/irls/huber_pspline.cpp
 )
 target_include_directories(sieve
   PUBLIC
