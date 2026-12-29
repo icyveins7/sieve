@@ -64,3 +64,75 @@ N=1e3 and HuberTukey float N=1e5 were outlier-affected.
 | 10000 | 4.358 | 8.099 | 5.133 | 10.055 |
 | 100000 | 44.375 | 87.421 | 69.317 | 112.289 |
 | 1000000 | 704.663 | 1357.260 | 1119.620 | 1829.520 |
+
+## 2026-12-29, raw solver and LAPACK
+
+- Commit: `d7658d971713caaa900b2018f279b8ccb4a1956c`
+- Machine: cloud VM, Intel(R) Xeon(R) Processor, 4 logical CPUs
+- Compiler: g++ 13.3.0, Release flags `-O3 -DNDEBUG -std=c++17`
+- LAPACK: OpenBLAS 0.3.26, built `SINGLE_THREADED`. Threading was off; `OPENBLAS_NUM_THREADS` was unset. A separate `OPENBLAS_NUM_THREADS=1` run was skipped because this build cannot start extra threads.
+- Builds: raw solver (`SIEVE_USE_LAPACK=OFF`) and `SIEVE_USE_LAPACK=ON`
+- Samples: 50 per case, one run of each build
+- Command: `./build/benchmarks/sieve_benchmarks --benchmark-samples 50 --benchmark-warmup-time 50`
+
+The LAPACK path is the same computation as `scipy.linalg.solveh_banded(ab, b)` with the default `lower=False`. That call uses `?pbsv` on upper-form band storage. This library calls `spbsv` / `dpbsv` with `UPLO = 'U'`, which matches `lower=False`. `lower=True` would be the `UPLO = 'L'` layout.
+
+Band layout, `kd = 2`, `ldab = 3`, column `j`:
+
+- row 2: diagonal of `W + lambda * D2^T D2`
+- row 1: first superdiagonal, `j >= 1`
+- row 0: second superdiagonal, `j >= 2`
+
+```python
+import numpy as np
+from scipy.linalg import solveh_banded
+
+# N=5, lambda=5, W + lambda D2^T D2. Upper form: diagonal on row 2.
+w = np.array([1.0, 0.5, 0.8, 1.0, 0.2])
+x = np.array([1.0, 2.0, 9.0, 4.0, 5.0])
+lam = 5.0
+diag = w + lam * np.array([1.0, 5.0, 6.0, 5.0, 1.0])
+od1 = lam * np.array([-2.0, -4.0, -4.0, -2.0])
+od2 = lam * np.array([1.0, 1.0, 1.0])
+ab = np.zeros((3, 5))
+ab[2, :] = diag
+ab[1, 1:] = od1
+ab[0, 2:] = od2
+b = solveh_banded(ab, w * x, lower=False)
+```
+
+### Raw: time per iteration (ms)
+
+| N | Huber float | HuberTukey float | Huber double | HuberTukey double |
+|---:|---|---|---|---|
+| 1000 | 0.037 ± 0.001 | 0.038 ± 0.001 | 0.044 ± 0.001 | 0.045 ± 0.0005 |
+| 10000 | 0.364 ± 0.002 | 0.374 ± 0.001 | 0.448 ± 0.006 | 0.458 ± 0.002 |
+| 100000 | 3.758 ± 0.016 | 3.869 ± 0.015 | 4.765 ± 0.026 | 4.873 ± 0.017 |
+| 1000000 | 50.404 ± 0.235 | 50.078 ± 0.225 | 64.334 ± 1.435 | 70.574 ± 1.021 |
+
+### Raw: mean fit time (ms)
+
+| N | Huber float | HuberTukey float | Huber double | HuberTukey double |
+|---:|---:|---:|---:|---:|
+| 1000 | 0.403 | 0.791 | 0.487 | 0.952 |
+| 10000 | 4.002 | 7.860 | 4.932 | 9.614 |
+| 100000 | 41.333 | 81.239 | 52.413 | 102.331 |
+| 1000000 | 554.441 | 1051.630 | 707.678 | 1482.050 |
+
+### LAPACK: time per iteration (ms)
+
+| N | Huber float | HuberTukey float | Huber double | HuberTukey double |
+|---:|---|---|---|---|
+| 1000 | 0.118 ± 0.017 | 0.126 ± 0.016 | 0.101 ± 0.002 | 0.100 ± 0.001 |
+| 10000 | 1.340 ± 0.049 | 1.572 ± 0.078 | 1.611 ± 0.009 | 1.619 ± 0.006 |
+| 100000 | 16.369 ± 0.027 | 16.471 ± 0.021 | 17.651 ± 0.135 | 17.701 ± 0.378 |
+| 1000000 | 169.192 ± 19.013 | 151.152 ± 27.132 | 135.704 ± 2.064 | 173.404 ± 27.469 |
+
+### LAPACK: mean fit time (ms)
+
+| N | Huber float | HuberTukey float | Huber double | HuberTukey double |
+|---:|---:|---:|---:|---:|
+| 1000 | 1.300 | 2.651 | 1.113 | 2.109 |
+| 10000 | 14.743 | 33.011 | 17.722 | 34.000 |
+| 100000 | 180.055 | 345.887 | 194.157 | 371.716 |
+| 1000000 | 1861.110 | 3174.200 | 1492.740 | 3641.480 |

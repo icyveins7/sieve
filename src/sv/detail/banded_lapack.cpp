@@ -77,6 +77,9 @@ void lapack_pbsv(int n, int kd, double* ab, int ldab, double* b, int* info) {
 /**
  * @brief Solve a symmetric positive-definite pentadiagonal system.
  *
+ * @detail Same computation as `scipy.linalg.solveh_banded` (`?pbsv`) with
+ * `UPLO = 'U'`.
+ *
  * @param[in]  diag  Main diagonal of A, length N.
  * @param[in]  od1   First superdiagonal of A, length N−1.
  * @param[in]  od2   Second superdiagonal of A, length N−2.
