@@ -16,6 +16,7 @@ endif()
 
 add_library(sieve
   src/sv/detail/robust.cpp
+  src/sv/detail/bspline.cpp
   ${SIEVE_BANDED_SOLVER}
   src/sv/irls/huber.cpp
   src/sv/irls/huber_tukey.cpp
