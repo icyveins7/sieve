@@ -7,6 +7,8 @@ A C++ library implementing classical anomaly detection methods.
 - IRLS (iteratively reweighted least squares) robust smoothing, namespace `sv::irls`
   - `Huber`: Whittaker smoother that replaces the quadratic data term with Huber's loss and solves by IRLS.
   - `HuberTukey`: Huber fit, then Tukey biweight IRLS from that start. Residuals beyond the Tukey cutoff get a near-zero weight.
+  - `HuberPSpline`: Huber IRLS on a uniform cubic P-spline. `lambda` is in sample units; integer knot spacing `h` is in samples.
+  - `HuberTukeyPSpline`: Huber P-spline fit, then Tukey biweight IRLS from that start.
 
 ## Build
 
@@ -59,6 +61,7 @@ Leave `SIEVE_USE_LAPACK` off. The built-in pentadiagonal solver is faster for th
 const std::vector<double> x{1.0, 2.0, 13.0, 4.0};
 const sv::irls::Huber<double> huber(10.0, 1.0);
 const std::vector<double> b = huber.fit(x);
+// P-spline form: HuberPSpline<double>(10.0, 1.0, 1).fit(x);
 ```
 
 ## License

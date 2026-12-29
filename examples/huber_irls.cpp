@@ -1,6 +1,9 @@
 #include <sv/irls/huber.hpp>
+#include <sv/irls/huber_pspline.hpp>
 #include <sv/irls/huber_tukey.hpp>
+#include <sv/irls/huber_tukey_pspline.hpp>
 
+#include <cstddef>
 #include <iomanip>
 #include <iostream>
 #include <vector>
@@ -24,7 +27,7 @@ void print_series(const char* name, const std::vector<double>& v) {
 }  // namespace
 
 /**
- * @brief Fit a length-4 ramp with a spike using Huber and HuberTukey.
+ * @brief Fit a length-4 ramp with a spike using the Whittaker and P-spline smoothers.
  *
  * @detail The observations x = [1, 2, 13, 4] are the linear ramp
  * [1, 2, 3, 4] plus a spike of +10 at index 2. The ordinary second-
@@ -40,15 +43,22 @@ int main() {
   const double delta = 1.0;
   const double c = (sv::irls::kTukeyC95 / sv::irls::kHuberK95) * delta;
 
+  const std::size_t h = 1;
   const sv::irls::Huber<double> huber(lambda, delta);
   const sv::irls::HuberTukey<double> huber_tukey(lambda, delta, c);
+  const sv::irls::HuberPSpline<double> huber_ps(lambda, delta, h);
+  const sv::irls::HuberTukeyPSpline<double> tukey_ps(lambda, delta, c, h);
 
   const std::vector<double> b_huber = huber.fit(x);
   const std::vector<double> b_tukey = huber_tukey.fit(x);
+  const std::vector<double> b_huber_ps = huber_ps.fit(x);
+  const std::vector<double> b_tukey_ps = tukey_ps.fit(x);
 
   std::cout << std::setprecision(6) << std::fixed;
-  print_series("x          ", x);
-  print_series("Huber      ", b_huber);
-  print_series("HuberTukey ", b_tukey);
+  print_series("x               ", x);
+  print_series("Huber           ", b_huber);
+  print_series("HuberTukey      ", b_tukey);
+  print_series("HuberPSpline    ", b_huber_ps);
+  print_series("HuberTukeyPSpline", b_tukey_ps);
   return 0;
 }
