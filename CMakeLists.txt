@@ -10,6 +10,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # library from the first commit; Huber / HuberTukey sources are added later.
 add_library(sieve
   src/sv/detail/robust.cpp
+  src/sv/irls/huber.cpp
 )
 target_include_directories(sieve
   PUBLIC
