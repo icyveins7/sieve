@@ -9,6 +9,24 @@ namespace sv {
 namespace detail {
 
 /**
+ * @brief Unrolled heptadiagonal Cholesky factor and solve.
+ *
+ * @tparam T  Floating-point calculation type.
+ *
+ * @param[in]  ab      Upper band storage of A, length 4 N.
+ * @param[in]  rhs     Right-hand side, length N.
+ * @param[out] x       Solution of A x = rhs, length N.
+ * @param[out] factor  Factor workspace, length 4 N.
+ * @param[out] y       Forward-substitution workspace, length N.
+ */
+template <typename T>
+void cholesky_hepta_solve(const std::vector<T>& ab,
+                          const std::vector<T>& rhs,
+                          std::vector<T>& x,
+                          std::vector<T>& factor,
+                          std::vector<T>& y);
+
+/**
  * @brief Banded SPD solve that reuses caller-owned factor workspace.
  *
  * @param[in]  ab      Upper band storage of A, length (KD+1) N.
@@ -82,54 +100,111 @@ void cholesky_band_solve(const std::vector<T>& ab,
     return;
   }
 
-  const std::size_t ld = static_cast<std::size_t>(KD + 1);
-  const std::size_t kd = static_cast<std::size_t>(KD);
-  // Lower factor: column j stores L[j,j] on row 0 and L[j+d,j] on row d.
-  factor.assign(ld * n, T(0));
-  std::vector<T>& lf = factor;
+  if constexpr (KD == 3) {
+    cholesky_hepta_solve(ab, rhs, x, factor, y);
+    return;
+  }
+
+  cholesky_band_solve_generic<T, KD>(ab, rhs, x, factor, y);
+}
+
+/**
+ * @brief Unrolled heptadiagonal Cholesky factor and solve.
+ *
+ * @detail Writes the lower factor into `factor` in the same column
+ * layout as the generic loop: `factor[d + j (KD+1)] = L[j+d, j]`.
+ * `factor` and `y` are resized only when their length is wrong.
+ *
+ * @tparam T  Floating-point calculation type.
+ *
+ * @param[in]  ab      Upper band storage of A, length 4 N.
+ * @param[in]  rhs     Right-hand side, length N.
+ * @param[out] x       Solution of A x = rhs, length N.
+ * @param[out] factor  Factor workspace, length 4 N.
+ * @param[out] y       Forward-substitution workspace, length N.
+ */
+template <typename T>
+void cholesky_hepta_solve(const std::vector<T>& ab,
+                          const std::vector<T>& rhs,
+                          std::vector<T>& x,
+                          std::vector<T>& factor,
+                          std::vector<T>& y) {
+  const std::size_t n = rhs.size();
+  if (factor.size() != 4 * n) {
+    factor.resize(4 * n);
+  }
+  if (y.size() != n) {
+    y.resize(n);
+  }
 
   for (std::size_t j = 0; j < n; ++j) {
-    T s = ab[kd + j * ld];
-    const std::size_t k0 = (j > kd) ? (j - kd) : 0;
-    for (std::size_t k = k0; k < j; ++k) {
-      const T ljk = lf[(j - k) + k * ld];
-      s -= ljk * ljk;
+    T s = ab[3 + j * 4];
+    if (j >= 1) {
+      const T l = factor[1 + (j - 1) * 4];
+      s -= l * l;
+    }
+    if (j >= 2) {
+      const T l = factor[2 + (j - 2) * 4];
+      s -= l * l;
+    }
+    if (j >= 3) {
+      const T l = factor[3 + (j - 3) * 4];
+      s -= l * l;
     }
     if (!(s > T(0))) {
       throw std::runtime_error("banded Cholesky failed: non-positive pivot");
     }
     const T ljj = std::sqrt(s);
-    lf[j * ld] = ljj;
-
-    const std::size_t i_max = std::min(n - 1, j + kd);
-    for (std::size_t i = j + 1; i <= i_max; ++i) {
-      T t = ab[kd + j - i + i * ld];
-      const std::size_t k_start = (i > kd) ? (i - kd) : 0;
-      for (std::size_t k = k_start; k < j; ++k) {
-        t -= lf[(i - k) + k * ld] * lf[(j - k) + k * ld];
+    factor[j * 4] = ljj;
+    if (j + 1 < n) {
+      T t = ab[2 + (j + 1) * 4];
+      if (j >= 1) {
+        t -= factor[2 + (j - 1) * 4] * factor[1 + (j - 1) * 4];
       }
-      lf[(i - j) + j * ld] = t / ljj;
+      if (j >= 2) {
+        t -= factor[3 + (j - 2) * 4] * factor[2 + (j - 2) * 4];
+      }
+      factor[1 + j * 4] = t / ljj;
+    }
+    if (j + 2 < n) {
+      T t = ab[1 + (j + 2) * 4];
+      if (j >= 1) {
+        t -= factor[3 + (j - 1) * 4] * factor[1 + (j - 1) * 4];
+      }
+      factor[2 + j * 4] = t / ljj;
+    }
+    if (j + 3 < n) {
+      factor[3 + j * 4] = ab[(j + 3) * 4] / ljj;
     }
   }
 
-  y.resize(n);
   for (std::size_t i = 0; i < n; ++i) {
     T s = rhs[i];
-    const std::size_t k0 = (i > kd) ? (i - kd) : 0;
-    for (std::size_t k = k0; k < i; ++k) {
-      s -= lf[(i - k) + k * ld] * y[k];
+    if (i >= 1) {
+      s -= factor[1 + (i - 1) * 4] * y[i - 1];
     }
-    y[i] = s / lf[i * ld];
+    if (i >= 2) {
+      s -= factor[2 + (i - 2) * 4] * y[i - 2];
+    }
+    if (i >= 3) {
+      s -= factor[3 + (i - 3) * 4] * y[i - 3];
+    }
+    y[i] = s / factor[i * 4];
   }
 
   x.resize(n);
   for (std::size_t i = n; i-- > 0;) {
     T s = y[i];
-    const std::size_t i_max = std::min(n - 1, i + kd);
-    for (std::size_t k = i + 1; k <= i_max; ++k) {
-      s -= lf[(k - i) + i * ld] * x[k];
+    if (i + 1 < n) {
+      s -= factor[1 + i * 4] * x[i + 1];
     }
-    x[i] = s / lf[i * ld];
+    if (i + 2 < n) {
+      s -= factor[2 + i * 4] * x[i + 2];
+    }
+    if (i + 3 < n) {
+      s -= factor[3 + i * 4] * x[i + 3];
+    }
+    x[i] = s / factor[i * 4];
   }
 }
 
@@ -182,6 +257,7 @@ template void cholesky_band_solve<double, 3>(const std::vector<double>&,
                                              std::vector<double>&,
                                              std::vector<double>&,
                                              std::vector<double>&);
+
 
 }  // namespace detail
 }  // namespace sv

@@ -95,6 +95,9 @@ void gram_d2_bands(std::size_t n,
  *
  * Explicit instantiations: `KD = 2` (pentadiagonal Whittaker) and
  * `KD = 3` (cubic P-spline Gram matrix), each for `float` and `double`.
+ * The raw solver uses a dedicated path for each of those bandwidths.
+ * The generic `KD` loop is currently unused by the library and is kept
+ * as a reference and as a possible benchmark check.
  *
  * @tparam T   Floating-point calculation type.
  * @tparam KD  Number of superdiagonals.
@@ -130,6 +133,29 @@ void cholesky_band_solve(const std::vector<T>& ab,
                          std::vector<T>& x,
                          std::vector<T>& factor,
                          std::vector<T>& y);
+
+/**
+ * @brief Generic banded Cholesky solve used as a reference.
+ *
+ * @detail Same upper-band layout as `cholesky_band_solve`. The library
+ * does not call this for `KD = 2` or `KD = 3`. Tests compare the
+ * dedicated paths against it.
+ *
+ * @tparam T   Floating-point calculation type.
+ * @tparam KD  Number of superdiagonals.
+ *
+ * @param[in]  ab      Upper band storage of A, length (KD+1) N.
+ * @param[in]  rhs     Right-hand side, length N.
+ * @param[out] x       Solution of A x = rhs, length N.
+ * @param[out] factor  Factor workspace, length (KD+1) N.
+ * @param[out] y       Forward-substitution workspace, length N.
+ */
+template <typename T, int KD>
+void cholesky_band_solve_generic(const std::vector<T>& ab,
+                                 const std::vector<T>& rhs,
+                                 std::vector<T>& x,
+                                 std::vector<T>& factor,
+                                 std::vector<T>& y);
 
 /**
  * @brief Weighted Whittaker solve (diag(w) + λ D₂ᵀ D₂) b = w ⊙ x.
