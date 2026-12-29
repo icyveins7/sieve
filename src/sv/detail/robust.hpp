@@ -83,24 +83,28 @@ void gram_d2_bands(std::size_t n,
                    std::vector<T>& od2);
 
 /**
- * @brief Solve a symmetric positive-definite pentadiagonal system.
+ * @brief Solve a symmetric positive-definite banded system.
  *
- * @detail Factors A = L Lᵀ with L lower-triangular of bandwidth 2, then
- * forward- and back-substitutes. Cost is O(N). Throws `std::runtime_error`
- * if a Cholesky pivot is not positive.
+ * @detail Factors A = L Lᵀ with L lower-triangular of bandwidth `KD`,
+ * then forward- and back-substitutes. Cost is O(N KD²). Throws
+ * `std::runtime_error` if a Cholesky pivot is not positive.
  *
- * `diag[i] = A[i,i]`, `od1[i] = A[i,i+1]`, `od2[i] = A[i,i+2]`.
+ * `ab` uses LAPACK upper band storage with leading dimension `KD+1`:
+ * `ab[KD + j (KD+1)] = A[j,j]` and `ab[KD − d + j (KD+1)] = A[j−d, j]`
+ * for superdiagonal `d = 1 … KD`. Unused leading entries may be zero.
  *
- * @param[in]  diag  Main diagonal of A, length N.
- * @param[in]  od1   First superdiagonal of A, length N−1.
- * @param[in]  od2   Second superdiagonal of A, length N−2.
- * @param[in]  rhs   Right-hand side, length N.
- * @param[out] x     Solution of A x = rhs, length N. May alias `rhs`.
+ * Explicit instantiations: `KD = 2` (pentadiagonal Whittaker) and
+ * `KD = 3` (cubic P-spline Gram matrix), each for `float` and `double`.
+ *
+ * @tparam T   Floating-point calculation type.
+ * @tparam KD  Number of superdiagonals.
+ *
+ * @param[in]  ab   Upper band storage of A, length (KD+1) N.
+ * @param[in]  rhs  Right-hand side, length N.
+ * @param[out] x    Solution of A x = rhs, length N. May alias `rhs`.
  */
-template <typename T>
-void cholesky_pent_solve(const std::vector<T>& diag,
-                         const std::vector<T>& od1,
-                         const std::vector<T>& od2,
+template <typename T, int KD>
+void cholesky_band_solve(const std::vector<T>& ab,
                          const std::vector<T>& rhs,
                          std::vector<T>& x);
 

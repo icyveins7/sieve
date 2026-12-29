@@ -138,7 +138,19 @@ void solve_weighted(const std::vector<T>& x,
   for (std::size_t i = 0; i + 2 < n; ++i) {
     od2[i] = lambda * k_od2[i];
   }
-  cholesky_pent_solve(diag, od1, od2, rhs, b);
+
+  // Upper band storage, KD = 2, leading dimension 3.
+  std::vector<T> ab(3 * n, T(0));
+  for (std::size_t j = 0; j < n; ++j) {
+    ab[2 + j * 3] = diag[j];
+    if (j >= 1) {
+      ab[1 + j * 3] = od1[j - 1];
+    }
+    if (j >= 2) {
+      ab[j * 3] = od2[j - 2];
+    }
+  }
+  cholesky_band_solve<T, 2>(ab, rhs, b);
 }
 
 /**
