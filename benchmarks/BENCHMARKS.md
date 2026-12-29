@@ -169,3 +169,36 @@ Huber float N=1000, HuberPSpline float N=10000, and several N=100000 and N=10000
 | 100000 | 39.957 | 75.776 | 54.116 | 119.211 | 23.066 | 46.416 | 23.051 | 63.890 |
 | 1000000 | 617.415 | 1126.830 | 1059.240 | 1788.750 | 355.751 | 474.466 | 402.924 | 720.571 |
 
+## 2026-12-29, unrolled KD=3 banded solve
+
+- Commit: `ea3f170393f2c6ace6f357c1c31f7e550818275a`
+- Machine: cloud VM, Intel(R) Xeon(R) Processor, 4 logical CPUs
+- Compiler: g++ 13.3.0, Release flags `-O3 -DNDEBUG -std=c++17`
+- Build: raw solver (`SIEVE_USE_LAPACK=OFF`)
+- Samples: 50 per case, one run
+- Command: `./build/benchmarks/sieve_benchmarks --benchmark-samples 50 --benchmark-warmup-time 50`
+- P-spline knot spacing: `h = 10`
+
+The raw solver uses a hand-unrolled heptadiagonal Cholesky factor and solve for `KD = 3`. Solve counts are unchanged: 11 for Huber / HuberPSpline and 21 for HuberTukey / HuberTukeyPSpline.
+
+HuberPSpline float N=10000, HuberTukeyPSpline double N=100000, both P-spline float N=1000000 cells, and the Whittaker N=100000 and N=1000000 cells were outlier-affected.
+
+### Time per iteration (ms)
+
+| N | Huber float | HuberTukey float | Huber double | HuberTukey double | HuberPSpline float | HuberTukeyPSpline float | HuberPSpline double | HuberTukeyPSpline double |
+|---:|---|---|---|---|---|---|---|---|
+| 1000 | 0.034 ± 0.002 | 0.034 ± 0.001 | 0.042 ± 0.001 | 0.042 ± 0.001 | 0.017 ± 0.001 | 0.018 ± 0.003 | 0.019 ± 0.001 | 0.020 ± 0.002 |
+| 10000 | 0.340 ± 0.008 | 0.343 ± 0.009 | 0.431 ± 0.010 | 0.432 ± 0.003 | 0.189 ± 0.049 | 0.176 ± 0.008 | 0.188 ± 0.004 | 0.196 ± 0.004 |
+| 100000 | 7.070 ± 2.786 | 4.985 ± 1.439 | 6.942 ± 2.923 | 4.803 ± 0.106 | 1.810 ± 0.021 | 1.842 ± 0.030 | 2.105 ± 0.068 | 2.456 ± 0.555 |
+| 1000000 | 52.797 ± 7.041 | 57.130 ± 11.353 | 92.619 ± 17.347 | 85.918 ± 18.753 | 22.144 ± 4.602 | 22.793 ± 3.374 | 32.774 ± 1.643 | 35.791 ± 6.321 |
+
+### Mean fit time (ms)
+
+| N | Huber float | HuberTukey float | Huber double | HuberTukey double | HuberPSpline float | HuberTukeyPSpline float | HuberPSpline double | HuberTukeyPSpline double |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1000 | 0.374 | 0.713 | 0.458 | 0.888 | 0.189 | 0.387 | 0.205 | 0.410 |
+| 10000 | 3.745 | 7.206 | 4.745 | 9.080 | 2.079 | 3.696 | 2.070 | 4.120 |
+| 100000 | 77.767 | 104.686 | 76.362 | 100.854 | 19.911 | 38.683 | 23.155 | 51.581 |
+| 1000000 | 580.766 | 1199.730 | 1018.810 | 1804.270 | 243.585 | 478.645 | 360.517 | 751.616 |
+
+
