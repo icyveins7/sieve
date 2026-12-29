@@ -41,8 +41,6 @@ class HuberTukey : public Huber<Tin, Tcalc, Tout> {
    *                        is true.
    * @param[in] auto_scale  If true, set δ and c from the MAD noise scale
    *                        of each input series.
-   * @param[in] branchless  If true, use branchless Huber weights during
-   *                        the Huber stage.
    * @param[in] max_iter    Maximum reweighted solves for each of the
    *                        Huber and Tukey stages.
    * @param[in] tol         Infinity-norm stopping tolerance for each
@@ -52,7 +50,6 @@ class HuberTukey : public Huber<Tin, Tcalc, Tout> {
              Tcalc delta,
              Tcalc c,
              bool auto_scale = false,
-             bool branchless = false,
              int max_iter = 40,
              Tcalc tol = Huber<Tin, Tcalc, Tout>::default_tol());
 

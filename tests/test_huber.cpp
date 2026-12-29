@@ -106,20 +106,6 @@ TEST_CASE("Huber with a huge threshold matches ordinary Whittaker", "[huber]") {
 }
 
 /**
- * @brief Branchless Huber weights reproduce the branched Huber fit.
- *
- * @detail Asserts that `branchless = true` and `branchless = false` give
- * the same background on the ramp-plus-spike record [1, 2, 13, 4],
- * because δ / max(|r|, δ) equals min(1, δ / |r|) with w(0) = 1.
- */
-TEST_CASE("Branchless Huber weights match the branched weights", "[huber]") {
-  const std::vector<double> x{1.0, 2.0, 13.0, 4.0};
-  const sv::irls::Huber<double> branched(10.0, 1.0, false, false);
-  const sv::irls::Huber<double> branchless(10.0, 1.0, false, true);
-  require_close(branchless.fit(x), branched.fit(x), 1e-12);
-}
-
-/**
  * @brief A straight line is a fixed point of the Huber smoother.
  *
  * @detail The second-difference operator D₂ annihilates affine

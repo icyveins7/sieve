@@ -17,8 +17,6 @@ namespace irls {
  *                        is true.
  * @param[in] auto_scale  If true, set δ and c from the MAD noise scale
  *                        of each input series.
- * @param[in] branchless  If true, use branchless Huber weights during
- *                        the Huber stage.
  * @param[in] max_iter    Maximum reweighted solves for each of the
  *                        Huber and Tukey stages.
  * @param[in] tol         Infinity-norm stopping tolerance for each
@@ -29,11 +27,9 @@ HuberTukey<Tin, Tcalc, Tout>::HuberTukey(Tcalc lambda,
                                          Tcalc delta,
                                          Tcalc c,
                                          bool auto_scale,
-                                         bool branchless,
                                          int max_iter,
                                          Tcalc tol)
-    : Huber<Tin, Tcalc, Tout>(lambda, delta, auto_scale, branchless, max_iter,
-                              tol),
+    : Huber<Tin, Tcalc, Tout>(lambda, delta, auto_scale, max_iter, tol),
       m_c(c) {}
 
 /**
@@ -75,8 +71,8 @@ std::vector<Tout> HuberTukey<Tin, Tcalc, Tout>::fit(
   Tcalc delta = this->m_delta;
   Tcalc sigma = Tcalc(0);
   this->resolve_delta(xc, delta, sigma);
-  detail::irls_huber(xc, this->m_lambda, delta, this->m_branchless,
-                     this->m_max_iter, this->m_tol, bh);
+  detail::irls_huber(xc, this->m_lambda, delta, this->m_max_iter, this->m_tol,
+                     bh);
 
   // Tukey finish, warm-started from the converged Huber background.
   Tcalc c = m_c;

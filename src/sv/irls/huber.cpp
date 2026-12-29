@@ -16,7 +16,6 @@ namespace irls {
  *                        is true.
  * @param[in] auto_scale  If true, set δ from the MAD noise scale of
  *                        each input series.
- * @param[in] branchless  If true, use branchless Huber weights.
  * @param[in] max_iter    Maximum number of reweighted solves after the
  *                        ordinary Whittaker start.
  * @param[in] tol         Stop when the infinity-norm change in b is
@@ -26,13 +25,11 @@ template <typename Tin, typename Tcalc, typename Tout>
 Huber<Tin, Tcalc, Tout>::Huber(Tcalc lambda,
                                Tcalc delta,
                                bool auto_scale,
-                               bool branchless,
                                int max_iter,
                                Tcalc tol)
     : m_lambda(lambda),
       m_delta(delta),
       m_auto_scale(auto_scale),
-      m_branchless(branchless),
       m_max_iter(max_iter),
       m_tol(tol) {}
 
@@ -106,7 +103,7 @@ void Huber<Tin, Tcalc, Tout>::fit_calc(const std::vector<Tcalc>& x,
   Tcalc delta = m_delta;
   Tcalc sigma = Tcalc(0);
   resolve_delta(x, delta, sigma);
-  detail::irls_huber(x, m_lambda, delta, m_branchless, m_max_iter, m_tol, b);
+  detail::irls_huber(x, m_lambda, delta, m_max_iter, m_tol, b);
 }
 
 /**
