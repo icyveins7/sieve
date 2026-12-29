@@ -8,6 +8,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 add_library(sieve
   src/sv/detail/robust.cpp
+  src/sv/detail/banded_raw.cpp
   src/sv/irls/huber.cpp
   src/sv/irls/huber_tukey.cpp
 )
