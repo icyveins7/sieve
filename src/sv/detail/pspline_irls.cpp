@@ -165,5 +165,52 @@ template void irls_huber_pspline<double>(const std::vector<double>&, double,
                                          std::vector<double>&,
                                          std::vector<double>&);
 
+template <typename T>
+void irls_tukey_pspline(const std::vector<T>& x,
+                        T lambda,
+                        std::size_t h,
+                        T c,
+                        const std::vector<T>& b0,
+                        int max_iter,
+                        T tol,
+                        PsplineBuffers<T>& ws,
+                        std::vector<T>& theta,
+                        std::vector<T>& b) {
+  const std::size_t n = x.size();
+  b = b0;
+  std::vector<T> w(n, T(1));
+  std::vector<T> r(n);
+  std::vector<T> b_new;
+  const T floor = tukey_weight_floor<T>();
+  for (int k = 0; k < max_iter; ++k) {
+    for (std::size_t i = 0; i < n; ++i) {
+      r[i] = x[i] - b[i];
+    }
+    tukey_weights(r, c, floor, w);
+    solve_pspline(x, w, lambda, h, ws, theta, b_new);
+    T db = T(0);
+    for (std::size_t i = 0; i < n; ++i) {
+      db = std::max(db, std::abs(b_new[i] - b[i]));
+    }
+    b.swap(b_new);
+    if (db < tol) {
+      break;
+    }
+  }
+}
+
+template void irls_tukey_pspline<float>(const std::vector<float>&, float,
+                                        std::size_t, float,
+                                        const std::vector<float>&, int, float,
+                                        PsplineBuffers<float>&,
+                                        std::vector<float>&,
+                                        std::vector<float>&);
+template void irls_tukey_pspline<double>(const std::vector<double>&, double,
+                                         std::size_t, double,
+                                         const std::vector<double>&, int, double,
+                                         PsplineBuffers<double>&,
+                                         std::vector<double>&,
+                                         std::vector<double>&);
+
 }  // namespace detail
 }  // namespace sv
