@@ -75,62 +75,47 @@ void lapack_pbsv(int n, int kd, double* ab, int ldab, double* b, int* info) {
 }
 
 /**
- * @brief Solve a symmetric positive-definite pentadiagonal system.
+ * @brief Solve a symmetric positive-definite banded system.
  *
  * @detail Same computation as `scipy.linalg.solveh_banded` (`?pbsv`) with
- * `UPLO = 'U'`.
+ * `UPLO = 'U'`. `?pbsv` overwrites its band and right-hand side, so both
+ * are copied first.
  *
- * @param[in]  diag  Main diagonal of A, length N.
- * @param[in]  od1   First superdiagonal of A, length N−1.
- * @param[in]  od2   Second superdiagonal of A, length N−2.
- * @param[in]  rhs   Right-hand side, length N.
- * @param[out] x     Solution of A x = rhs, length N. May alias `rhs`.
+ * @param[in]  ab   Upper band storage of A, length (KD+1) N.
+ * @param[in]  rhs  Right-hand side, length N.
+ * @param[out] x    Solution of A x = rhs, length N. May alias `rhs`.
  */
-template <typename T>
-void cholesky_pent_solve(const std::vector<T>& diag,
-                         const std::vector<T>& od1,
-                         const std::vector<T>& od2,
+template <typename T, int KD>
+void cholesky_band_solve(const std::vector<T>& ab,
                          const std::vector<T>& rhs,
                          std::vector<T>& x) {
-  const int n = static_cast<int>(diag.size());
+  const int n = static_cast<int>(rhs.size());
   if (n == 0) {
     x.clear();
     return;
   }
 
-  // Upper band storage, column-major, leading dimension 3: two
-  // superdiagonals above the diagonal.
-  const int kd = 2;
-  const int ldab = 3;
-  std::vector<T> ab(static_cast<std::size_t>(ldab * n), T(0));
-  for (int j = 0; j < n; ++j) {
-    ab[static_cast<std::size_t>(2 + j * ldab)] = diag[static_cast<std::size_t>(j)];
-    if (j >= 1) {
-      ab[static_cast<std::size_t>(1 + j * ldab)] = od1[static_cast<std::size_t>(j - 1)];
-    }
-    if (j >= 2) {
-      ab[static_cast<std::size_t>(j * ldab)] = od2[static_cast<std::size_t>(j - 2)];
-    }
-  }
-
+  std::vector<T> factor = ab;
   x = rhs;
   int info = 0;
-  lapack_pbsv(n, kd, ab.data(), ldab, x.data(), &info);
+  lapack_pbsv(n, KD, factor.data(), KD + 1, x.data(), &info);
   if (info != 0) {
-    throw std::runtime_error("pentadiagonal Cholesky failed: non-positive pivot");
+    throw std::runtime_error("banded Cholesky failed: non-positive pivot");
   }
 }
 
-template void cholesky_pent_solve<float>(const std::vector<float>&,
-                                         const std::vector<float>&,
-                                         const std::vector<float>&,
-                                         const std::vector<float>&,
-                                         std::vector<float>&);
-template void cholesky_pent_solve<double>(const std::vector<double>&,
-                                          const std::vector<double>&,
-                                          const std::vector<double>&,
-                                          const std::vector<double>&,
-                                          std::vector<double>&);
+template void cholesky_band_solve<float, 2>(const std::vector<float>&,
+                                            const std::vector<float>&,
+                                            std::vector<float>&);
+template void cholesky_band_solve<double, 2>(const std::vector<double>&,
+                                             const std::vector<double>&,
+                                             std::vector<double>&);
+template void cholesky_band_solve<float, 3>(const std::vector<float>&,
+                                            const std::vector<float>&,
+                                            std::vector<float>&);
+template void cholesky_band_solve<double, 3>(const std::vector<double>&,
+                                             const std::vector<double>&,
+                                             std::vector<double>&);
 
 }  // namespace detail
 }  // namespace sv
