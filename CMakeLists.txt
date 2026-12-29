@@ -11,6 +11,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 add_library(sieve
   src/sv/detail/robust.cpp
   src/sv/irls/huber.cpp
+  src/sv/irls/huber_tukey.cpp
 )
 target_include_directories(sieve
   PUBLIC
