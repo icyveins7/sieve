@@ -38,3 +38,15 @@ if(SIEVE_BUILD_TESTS)
   enable_testing()
   add_subdirectory(tests)
 endif()
+
+option(SIEVE_BUILD_BENCHMARKS "Build Catch2 benchmarks" OFF)
+if(SIEVE_BUILD_BENCHMARKS)
+  find_package(Catch2 3 QUIET)
+  if(NOT Catch2_FOUND)
+    message(FATAL_ERROR
+      "SIEVE_BUILD_BENCHMARKS=ON requires Catch2 3, which was not found. "
+      "Install Catch2 (package catch2 / libcatch2-dev) or set Catch2_DIR "
+      "to the directory that contains Catch2Config.cmake.")
+  endif()
+  add_subdirectory(benchmarks)
+endif()
