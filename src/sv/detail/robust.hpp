@@ -125,20 +125,17 @@ void solve_weighted(const std::vector<T>& x,
                     std::vector<T>& b);
 
 /**
- * @brief Huber IRLS weights min(1, δ / |r|), with w(0) = 1.
+ * @brief Huber IRLS weights δ / max(|r|, δ), with w(0) = 1.
  *
- * @detail When `branchless` is true the equivalent form δ / max(|r|, δ)
- * is used, which needs no residual-dependent branch.
+ * @detail This is the branchless form of min(1, δ / |r|).
  *
- * @param[in]  r           Residuals x − b, length N.
- * @param[in]  delta       Huber threshold δ > 0.
- * @param[in]  branchless  Select the branchless weight formula.
- * @param[out] w           Huber weights, length N.
+ * @param[in]  r      Residuals x − b, length N.
+ * @param[in]  delta  Huber threshold δ > 0.
+ * @param[out] w      Huber weights, length N.
  */
 template <typename T>
 void huber_weights(const std::vector<T>& r,
                    T delta,
-                   bool branchless,
                    std::vector<T>& w);
 
 /**
@@ -223,7 +220,6 @@ void irls_loop(const std::vector<T>& x,
  * @param[in]  x           Observations, length N.
  * @param[in]  lambda      Whittaker stiffness λ.
  * @param[in]  delta       Huber threshold δ > 0.
- * @param[in]  branchless  Use branchless Huber weights when true.
  * @param[in]  max_iter    Maximum number of reweighted solves.
  * @param[in]  tol         Infinity-norm stopping tolerance.
  * @param[out] b           Huber background, length N.
@@ -232,7 +228,6 @@ template <typename T>
 void irls_huber(const std::vector<T>& x,
                 T lambda,
                 T delta,
-                bool branchless,
                 int max_iter,
                 T tol,
                 std::vector<T>& b);

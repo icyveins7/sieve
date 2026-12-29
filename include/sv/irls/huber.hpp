@@ -58,8 +58,8 @@ class Huber {
    * @detail All later `fit()` calls reuse these settings. When
    * `auto_scale` is true, `delta` is ignored and each `fit()` estimates
    * σ̂ from the MAD of first differences of that input, then sets
-   * δ = 1.345 σ̂. When `branchless` is true, Huber weights use
-   * δ / max(|r|, δ) instead of the branched min(1, δ / |r|) form.
+   * δ = 1.345 σ̂. Huber weights always use the branchless form
+   * δ / max(|r|, δ).
    *
    * @param[in] lambda      Whittaker stiffness λ. Larger λ is a stiffer
    *                        background. Must be non-negative.
@@ -67,7 +67,6 @@ class Huber {
    *                        is true.
    * @param[in] auto_scale  If true, set δ from the MAD noise scale of
    *                        each input series.
-   * @param[in] branchless  If true, use branchless Huber weights.
    * @param[in] max_iter    Maximum number of reweighted solves after the
    *                        ordinary Whittaker start.
    * @param[in] tol         Stop when the infinity-norm change in b is
@@ -76,7 +75,6 @@ class Huber {
   Huber(Tcalc lambda,
         Tcalc delta,
         bool auto_scale = false,
-        bool branchless = false,
         int max_iter = 40,
         Tcalc tol = default_tol());
 
@@ -146,7 +144,6 @@ class Huber {
   Tcalc m_lambda;
   Tcalc m_delta;
   bool m_auto_scale;
-  bool m_branchless;
   int m_max_iter;
   Tcalc m_tol;
 };

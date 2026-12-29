@@ -214,30 +214,24 @@ void solve_weighted(const std::vector<T>& x,
 }
 
 /**
- * @brief Huber IRLS weights min(1, δ / |r|), with w(0) = 1.
+ * @brief Huber IRLS weights δ / max(|r|, δ), with w(0) = 1.
  *
- * @param[in]  r           Residuals x − b, length N.
- * @param[in]  delta       Huber threshold δ > 0.
- * @param[in]  branchless  Select the branchless weight formula.
- * @param[out] w           Huber weights, length N.
+ * @param[in]  r      Residuals x − b, length N.
+ * @param[in]  delta  Huber threshold δ > 0.
+ * @param[out] w      Huber weights, length N.
  */
 template <typename T>
 void huber_weights(const std::vector<T>& r,
                    T delta,
-                   bool branchless,
                    std::vector<T>& w) {
   const std::size_t n = r.size();
   w.resize(n);
-  if (branchless) {
-    for (std::size_t i = 0; i < n; ++i) {
-      const T a = std::abs(r[i]);
-      w[i] = delta / std::max(a, delta);
-    }
-    return;
-  }
   for (std::size_t i = 0; i < n; ++i) {
     const T a = std::abs(r[i]);
-    w[i] = (a > delta) ? (delta / a) : T(1);
+    // Equivalent branching form: w[i] = (a > delta) ? (delta / a) : T(1);
+    // The max form is used because it lets the compiler vectorise the loop
+    // (a GCC 14 -O3 build kept the ternary as a scalar loop with a branch).
+    w[i] = delta / std::max(a, delta);
   }
 }
 
@@ -335,7 +329,6 @@ void irls_loop(const std::vector<T>& x,
  * @param[in]  x           Observations, length N.
  * @param[in]  lambda      Whittaker stiffness λ.
  * @param[in]  delta       Huber threshold δ > 0.
- * @param[in]  branchless  Use branchless Huber weights when true.
  * @param[in]  max_iter    Maximum number of reweighted solves.
  * @param[in]  tol         Infinity-norm stopping tolerance.
  * @param[out] b           Huber background, length N.
@@ -344,7 +337,6 @@ template <typename T>
 void irls_huber(const std::vector<T>& x,
                 T lambda,
                 T delta,
-                bool branchless,
                 int max_iter,
                 T tol,
                 std::vector<T>& b) {
@@ -356,8 +348,8 @@ void irls_huber(const std::vector<T>& x,
              * @param[in]  r  Residuals x − b.
              * @param[out] w  Huber sample weights.
              */
-            [delta, branchless](const std::vector<T>& r, std::vector<T>& w) {
-              huber_weights(r, delta, branchless, w);
+            [delta](const std::vector<T>& r, std::vector<T>& w) {
+              huber_weights(r, delta, w);
             },
             b);
 }
@@ -424,9 +416,9 @@ template void solve_weighted<double>(const std::vector<double>&,
                                      const std::vector<double>&, double,
                                      std::vector<double>&);
 
-template void huber_weights<float>(const std::vector<float>&, float, bool,
+template void huber_weights<float>(const std::vector<float>&, float,
                                    std::vector<float>&);
-template void huber_weights<double>(const std::vector<double>&, double, bool,
+template void huber_weights<double>(const std::vector<double>&, double,
                                     std::vector<double>&);
 
 template void tukey_weights<float>(const std::vector<float>&, float, float,
@@ -434,9 +426,9 @@ template void tukey_weights<float>(const std::vector<float>&, float, float,
 template void tukey_weights<double>(const std::vector<double>&, double, double,
                                     std::vector<double>&);
 
-template void irls_huber<float>(const std::vector<float>&, float, float, bool,
+template void irls_huber<float>(const std::vector<float>&, float, float,
                                 int, float, std::vector<float>&);
-template void irls_huber<double>(const std::vector<double>&, double, double, bool,
+template void irls_huber<double>(const std::vector<double>&, double, double,
                                  int, double, std::vector<double>&);
 
 template void irls_tukey<float>(const std::vector<float>&, float, float,
