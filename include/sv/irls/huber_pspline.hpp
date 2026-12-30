@@ -34,6 +34,11 @@ class HuberPSpline {
   /**
    * @brief Default IRLS stopping tolerance for `Tcalc`.
    *
+   * @detail 10⁻¹² when `Tcalc` is double (or wider), 10⁻⁶ when `Tcalc`
+   * is float. When `Tcalc` is `float`, center large-DC inputs around a
+   * baseline such as median(x) before `fit()` and consider passing a
+   * looser `tol` (e.g. `1e-3f`) above single-precision ULP noise.
+   *
    * @return Positive infinity-norm tolerance.
    */
   static constexpr Tcalc default_tol() noexcept {
@@ -73,6 +78,11 @@ class HuberPSpline {
    * @detail Each instance reuses internal phase tables and scratch
    * buffers across calls, so concurrent `fit()` calls must not share the
    * same `HuberPSpline` object.
+   *
+   * Because D₂ annihilates constants, subtracting a constant baseline c
+   * (such as median(x)) before `fit()` and adding c back afterward is
+   * mathematically invariant and preserves float32 precision on inputs
+   * with a large DC offset.
    *
    * @param[in] x  Input series.
    *

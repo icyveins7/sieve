@@ -44,7 +44,10 @@ class Huber {
    * @brief Default IRLS stopping tolerance for `Tcalc`.
    *
    * @detail 10⁻¹² when `Tcalc` is double (or wider), 10⁻⁶ when `Tcalc`
-   * is float.
+   * is float. On `float` inputs sitting on a large DC offset or when
+   * rounding noise exceeds ~10⁻⁵, subtract a constant offset (such as
+   * the median) before calling `fit()` and pass a looser `tol` (e.g.
+   * `1e-3f`) so IRLS does not hit `max_iter` on ULP jitter.
    *
    * @return Positive infinity-norm tolerance.
    */
@@ -91,6 +94,11 @@ class Huber {
    *
    * @detail Uses only the settings stored in the constructor. The
    * residual x − b is the anomaly signal; this method returns b.
+   *
+   * Because D₂ annihilates constants, subtracting a constant baseline c
+   * (such as median(x)) before `fit()` and adding c back afterward is
+   * mathematically invariant and prevents float32 mantissa loss when
+   * variations are small relative to a large DC offset.
    *
    * Example: `Huber<double>(10.0, 1.0).fit({1, 2, 13, 4})` fits the linear
    * ramp `[1, 2, 3, 4]` after a spike of `+10` at index 2.
