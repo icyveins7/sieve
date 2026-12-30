@@ -96,6 +96,70 @@ void gram_d2_bands(std::size_t n,
 }
 
 /**
+ * @brief Weighted Whittaker solve reusing precomputed penalty and solve scratch.
+ *
+ * @param[in]     x         Observations, length N.
+ * @param[in]     w         Sample weights, length N.
+ * @param[in]     lam_base  Upper band storage of λ D₂ᵀ D₂, length 3 N.
+ * @param[in,out] ab        Working upper band storage, length 3 N.
+ * @param[in,out] rhs       Working right-hand side, length N.
+ * @param[in,out] factor    Cholesky factor workspace, length 3 N.
+ * @param[in,out] y         Forward-substitution workspace, length N.
+ * @param[out]    b         Weighted smoother output, length N.
+ */
+template <typename T>
+void solve_weighted_ws(const std::vector<T>& x,
+                       const std::vector<T>& w,
+                       const std::vector<T>& lam_base,
+                       std::vector<T>& ab,
+                       std::vector<T>& rhs,
+                       std::vector<T>& factor,
+                       std::vector<T>& y,
+                       std::vector<T>& b) {
+  const std::size_t n = x.size();
+  if (n == 0) {
+    b.clear();
+    return;
+  }
+  if (n < 3) {
+    b = x;
+    return;
+  }
+
+  ab = lam_base;
+  for (std::size_t j = 0; j < n; ++j) {
+    ab[2 + j * 3] += w[j];
+    rhs[j] = w[j] * x[j];
+  }
+  cholesky_band_solve<T, 2>(ab, rhs, b, factor, y);
+}
+
+/**
+ * @brief Build upper band storage of λ D₂ᵀ D₂ for length N ≥ 3.
+ *
+ * @param[in]  n         Series length N ≥ 3.
+ * @param[in]  lambda    Whittaker stiffness λ.
+ * @param[out] lam_base  Upper band storage of λ D₂ᵀ D₂, length 3 N.
+ */
+template <typename T>
+void build_lambda_k_band(std::size_t n, T lambda, std::vector<T>& lam_base) {
+  std::vector<T> k_diag;
+  std::vector<T> k_od1;
+  std::vector<T> k_od2;
+  gram_d2_bands(n, k_diag, k_od1, k_od2);
+  lam_base.assign(3 * n, T(0));
+  for (std::size_t j = 0; j < n; ++j) {
+    lam_base[2 + j * 3] = lambda * k_diag[j];
+    if (j >= 1) {
+      lam_base[1 + j * 3] = lambda * k_od1[j - 1];
+    }
+    if (j >= 2) {
+      lam_base[j * 3] = lambda * k_od2[j - 2];
+    }
+  }
+}
+
+/**
  * @brief Weighted Whittaker solve (diag(w) + λ D₂ᵀ D₂) b = w ⊙ x.
  *
  * @param[in]  x       Observations, length N.
@@ -119,25 +183,13 @@ void solve_weighted(const std::vector<T>& x,
     return;
   }
 
-  std::vector<T> k_diag;
-  std::vector<T> k_od1;
-  std::vector<T> k_od2;
-  gram_d2_bands(n, k_diag, k_od1, k_od2);
-
+  std::vector<T> lam_base;
+  build_lambda_k_band(n, lambda, lam_base);
+  std::vector<T> ab;
   std::vector<T> rhs(n);
-  // Upper band storage, KD = 2, leading dimension 3.
-  std::vector<T> ab(3 * n, T(0));
-  for (std::size_t j = 0; j < n; ++j) {
-    ab[2 + j * 3] = w[j] + lambda * k_diag[j];
-    rhs[j] = w[j] * x[j];
-    if (j >= 1) {
-      ab[1 + j * 3] = lambda * k_od1[j - 1];
-    }
-    if (j >= 2) {
-      ab[j * 3] = lambda * k_od2[j - 2];
-    }
-  }
-  cholesky_band_solve<T, 2>(ab, rhs, b);
+  std::vector<T> factor;
+  std::vector<T> y;
+  solve_weighted_ws(x, w, lam_base, ab, rhs, factor, y, b);
 }
 
 /**
@@ -211,16 +263,33 @@ void irls_loop(const std::vector<T>& x,
                WeightFn weight_fn,
                std::vector<T>& b) {
   const std::size_t n = x.size();
+  if (n == 0) {
+    b.clear();
+    return;
+  }
+  if (n < 3) {
+    b = x;
+    return;
+  }
+
+  // Precompute λ D₂ᵀ D₂ and allocate all solve scratch once for the entire IRLS loop.
+  std::vector<T> lam_base;
+  build_lambda_k_band(n, lambda, lam_base);
+  std::vector<T> ab(3 * n);
+  std::vector<T> rhs(n);
+  std::vector<T> factor(3 * n);
+  std::vector<T> y(n);
+
   std::vector<T> w(n, T(1));
   if (b0.empty()) {
     // Ordinary Whittaker start: every sample has weight 1.
-    solve_weighted(x, w, lambda, b);
+    solve_weighted_ws(x, w, lam_base, ab, rhs, factor, y, b);
   } else {
     b = b0;
   }
 
   std::vector<T> r(n);
-  std::vector<T> b_new;
+  std::vector<T> b_new(n);
   for (std::size_t i = 0; i < n; ++i) {
     r[i] = x[i] - b[i];
   }
@@ -231,21 +300,21 @@ void irls_loop(const std::vector<T>& x,
 
   // Reweighted solves until the largest sample movement falls below tol.
   for (int k = 0; k < max_iter; ++k) {
-    solve_weighted(x, w, lambda, b_new);
+    solve_weighted_ws(x, w, lam_base, ab, rhs, factor, y, b_new);
     T db = T(0);
     for (std::size_t i = 0; i < n; ++i) {
       db = std::max(db, std::abs(b_new[i] - b[i]));
     }
     b.swap(b_new);
+    if (db < tol) {
+      break;
+    }
     for (std::size_t i = 0; i < n; ++i) {
       r[i] = x[i] - b[i];
     }
     weight_fn(r, w);
     for (std::size_t i = 0; i < n; ++i) {
       w[i] = std::max(w[i], floor);
-    }
-    if (db < tol) {
-      break;
     }
   }
 }

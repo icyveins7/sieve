@@ -48,54 +48,67 @@ void cholesky_band_solve(const std::vector<T>& ab,
   }
 
   if constexpr (KD == 2) {
-    // Same unrolled pentadiagonal factor as the previous dedicated solver.
-    std::vector<T> l0(n);
-    std::vector<T> l1(n > 0 ? n - 1 : 0);
-    std::vector<T> l2(n > 1 ? n - 2 : 0);
+    // Unrolled pentadiagonal Cholesky reusing caller-owned factor (3*n) and y (n).
+    if (factor.size() != 3 * n) {
+      factor.resize(3 * n);
+    }
+    if (y.size() != n) {
+      y.resize(n);
+    }
+
+    const T* ab_p = ab.data();
+    T* f = factor.data();
     for (std::size_t i = 0; i < n; ++i) {
-      T s = ab[2 + i * 3];
+      T s = ab_p[2 + i * 3];
       if (i >= 1) {
-        s -= l1[i - 1] * l1[i - 1];
+        const T l = f[1 + (i - 1) * 3];
+        s -= l * l;
       }
       if (i >= 2) {
-        s -= l2[i - 2] * l2[i - 2];
+        const T l = f[2 + (i - 2) * 3];
+        s -= l * l;
       }
       if (!(s > T(0))) {
         throw std::runtime_error("banded Cholesky failed: non-positive pivot");
       }
-      l0[i] = std::sqrt(s);
+      const T lii = std::sqrt(s);
+      f[i * 3] = lii;
       if (i + 1 < n) {
-        T t = ab[1 + (i + 1) * 3];
+        T t = ab_p[1 + (i + 1) * 3];
         if (i >= 1) {
-          t -= l1[i - 1] * l2[i - 1];
+          t -= f[1 + (i - 1) * 3] * f[2 + (i - 1) * 3];
         }
-        l1[i] = t / l0[i];
+        f[1 + i * 3] = t / lii;
       }
       if (i + 2 < n) {
-        l2[i] = ab[(i + 2) * 3] / l0[i];
+        f[2 + i * 3] = ab_p[(i + 2) * 3] / lii;
       }
     }
-    std::vector<T> y(n);
+
+    T* yp = y.data();
+    const T* rhsp = rhs.data();
     for (std::size_t i = 0; i < n; ++i) {
-      T s = rhs[i];
+      T s = rhsp[i];
       if (i >= 1) {
-        s -= l1[i - 1] * y[i - 1];
+        s -= f[1 + (i - 1) * 3] * yp[i - 1];
       }
       if (i >= 2) {
-        s -= l2[i - 2] * y[i - 2];
+        s -= f[2 + (i - 2) * 3] * yp[i - 2];
       }
-      y[i] = s / l0[i];
+      yp[i] = s / f[i * 3];
     }
+
     x.resize(n);
+    T* xp = x.data();
     for (std::size_t i = n; i-- > 0;) {
-      T s = y[i];
+      T s = yp[i];
       if (i + 1 < n) {
-        s -= l1[i] * x[i + 1];
+        s -= f[1 + i * 3] * xp[i + 1];
       }
       if (i + 2 < n) {
-        s -= l2[i] * x[i + 2];
+        s -= f[2 + i * 3] * xp[i + 2];
       }
-      x[i] = s / l0[i];
+      xp[i] = s / f[i * 3];
     }
     return;
   }
