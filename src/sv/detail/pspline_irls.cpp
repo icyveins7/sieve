@@ -92,7 +92,8 @@ void solve_pspline(const std::vector<T>& x,
     return;
   }
 
-  assemble_btwb_btwx(ws.m_phase_v, ws.m_phase_t, w, x, h, ws.m_ab, ws.m_rhs);
+  assemble_btwb_btwx(ws.m_phase_v, ws.m_phase_t, w, x, h, ws, ws.m_ab,
+                     ws.m_rhs);
   const T hf = static_cast<T>(h);
   const T lambda_knot = lambda / (hf * hf * hf);
   add_pspline_penalty(ws, lambda_knot, ws.m_ab);

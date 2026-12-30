@@ -33,6 +33,10 @@ struct PsplineBuffers {
   std::vector<T> m_w;
   std::vector<T> m_b_new;
   std::vector<T> m_theta_new;
+  // Scratch buffers used by the BLAS P-spline assembly backend.
+  std::vector<T> m_g_buf;
+  std::vector<T> m_r_buf;
+  std::vector<T> m_wx_buf;
 };
 
 }  // namespace detail

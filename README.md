@@ -42,11 +42,18 @@ The test binary is also `./build/tests/sieve_tests`.
 | `SIEVE_BUILD_EXAMPLES` | `ON` | Build example programs | — |
 | `SIEVE_BUILD_TESTS` | `OFF` | Build Catch2 tests | Catch2 v3 |
 | `SIEVE_BUILD_BENCHMARKS` | `OFF` | Build Catch2 benchmarks | Catch2 v3 |
+| `SIEVE_BLAS_IMPL` | `""` | BLAS backend for P-spline assembly (`OPENBLAS`, `MKL`, or empty for raw) | OpenBLAS or Intel MKL |
 
 Enable options with `-D`:
 
 ```
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSIEVE_BUILD_TESTS=ON
+```
+
+To use BLAS `sgemm`/`dgemm` for P-spline matrix assembly (while keeping the built-in banded Cholesky solver):
+
+```
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSIEVE_BLAS_IMPL=OPENBLAS
 ```
 
 ## Usage

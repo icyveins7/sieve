@@ -45,10 +45,10 @@ TEST_CASE("Cubic phase table matches scipy and sums to one", "[bspline]") {
   };
   for (std::size_t p = 0; p < 4; ++p) {
     double row_sum = 0.0;
-    for (int a = 0; a < 4; ++a) {
-      REQUIRE_THAT(phase_v[4 * p + static_cast<std::size_t>(a)],
+    for (std::size_t a = 0; a < 4; ++a) {
+      REQUIRE_THAT(phase_v[a * 4 + p],
                    Catch::Matchers::WithinAbs(expect[p][a], 1e-12));
-      row_sum += phase_v[4 * p + static_cast<std::size_t>(a)];
+      row_sum += phase_v[a * 4 + p];
     }
     REQUIRE_THAT(row_sum, Catch::Matchers::WithinAbs(1.0, 1e-12));
   }
