@@ -55,46 +55,12 @@ void cubic_phase_products(const std::vector<T>& phase_v,
                           std::vector<T>& phase_t);
 
 /**
- * @brief Assemble Bᵀ W B from the phase products, one interval at a time.
+ * @brief Assemble both Bᵀ W B and Bᵀ W x in a single pass over the samples.
  *
  * @detail Cubic B-splines overlap only when |i − j| ≤ 3, so the Gram
- * matrix has half-bandwidth 3. The layout matches
- * `cholesky_band_solve<T, 3>`. Interval `j` starts at sample `j h`.
- * The last interval may be shorter than `h`.
- *
- * @tparam T  Floating-point calculation type.
- *
- * @param[in]  phase_t  Phase products, length 10 h.
- * @param[in]  w        Sample weights, length N.
- * @param[in]  h        Positive integer knot spacing.
- * @param[out] ab       Upper band storage, length 4 K.
- */
-template <typename T>
-void assemble_btwb(const std::vector<T>& phase_t,
-                   const std::vector<T>& w,
-                   std::size_t h,
-                   std::vector<T>& ab);
-
-/**
- * @brief Assemble the right-hand side Bᵀ W x from the phase table.
- *
- * @tparam T  Floating-point calculation type.
- *
- * @param[in]  phase_v  Phase basis values, length 4 h.
- * @param[in]  w        Sample weights, length N.
- * @param[in]  x        Observations, length N.
- * @param[in]  h        Positive integer knot spacing.
- * @param[out] rhs      Bᵀ W x, length K.
- */
-template <typename T>
-void assemble_btwx(const std::vector<T>& phase_v,
-                   const std::vector<T>& w,
-                   const std::vector<T>& x,
-                   std::size_t h,
-                   std::vector<T>& rhs);
-
-/**
- * @brief Assemble both Bᵀ W B and Bᵀ W x in a single pass over the samples.
+ * matrix has half-bandwidth 3 in the `cholesky_band_solve<T, 3>` upper
+ * band layout. Interval `j` starts at sample `j h`; the last interval
+ * may be shorter than `h`.
  *
  * @tparam T  Floating-point calculation type.
  *

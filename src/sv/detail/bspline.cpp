@@ -100,64 +100,6 @@ void scatter_interval_gram(std::size_t j,
 }
 
 template <typename T>
-void assemble_btwb(const std::vector<T>& phase_t,
-                   const std::vector<T>& w,
-                   std::size_t h,
-                   std::vector<T>& ab) {
-  const std::size_t n = w.size();
-  const std::size_t n_coef = cubic_bspline_n_coef(n, h);
-  ab.assign(4 * n_coef, T(0));
-  if (n == 0) {
-    return;
-  }
-  const std::size_t n_interval = (n - 1) / h + 1;
-  for (std::size_t j = 0; j < n_interval; ++j) {
-    const std::size_t start = j * h;
-    const std::size_t count = std::min(h, n - start);
-    T sums[10] = {};
-    for (std::size_t p = 0; p < count; ++p) {
-      const T wi = w[start + p];
-      for (std::size_t k = 0; k < 10; ++k) {
-        sums[k] += wi * phase_t[10 * p + k];
-      }
-    }
-    scatter_interval_gram(j, sums, n_coef, ab);
-  }
-}
-
-template <typename T>
-void assemble_btwx(const std::vector<T>& phase_v,
-                   const std::vector<T>& w,
-                   const std::vector<T>& x,
-                   std::size_t h,
-                   std::vector<T>& rhs) {
-  const std::size_t n = w.size();
-  const std::size_t n_coef = cubic_bspline_n_coef(n, h);
-  rhs.assign(n_coef, T(0));
-  if (n == 0) {
-    return;
-  }
-  const std::size_t n_interval = (n - 1) / h + 1;
-  for (std::size_t j = 0; j < n_interval; ++j) {
-    const std::size_t start = j * h;
-    const std::size_t count = std::min(h, n - start);
-    T sums[4] = {};
-    for (std::size_t p = 0; p < count; ++p) {
-      const T wx = w[start + p] * x[start + p];
-      for (int a = 0; a < 4; ++a) {
-        sums[a] += wx * phase_v[4 * p + static_cast<std::size_t>(a)];
-      }
-    }
-    for (int a = 0; a < 4; ++a) {
-      const std::size_t col = j + static_cast<std::size_t>(a);
-      if (col < n_coef) {
-        rhs[col] += sums[a];
-      }
-    }
-  }
-}
-
-template <typename T>
 void assemble_btwb_btwx(const std::vector<T>& phase_v,
                         const std::vector<T>& phase_t,
                         const std::vector<T>& w,
@@ -283,22 +225,6 @@ template void cubic_phase_products<float>(const std::vector<float>&, std::size_t
                                           std::vector<float>&);
 template void cubic_phase_products<double>(const std::vector<double>&,
                                            std::size_t, std::vector<double>&);
-
-template void assemble_btwb<float>(const std::vector<float>&,
-                                   const std::vector<float>&, std::size_t,
-                                   std::vector<float>&);
-template void assemble_btwb<double>(const std::vector<double>&,
-                                    const std::vector<double>&, std::size_t,
-                                    std::vector<double>&);
-
-template void assemble_btwx<float>(const std::vector<float>&,
-                                   const std::vector<float>&,
-                                   const std::vector<float>&, std::size_t,
-                                   std::vector<float>&);
-template void assemble_btwx<double>(const std::vector<double>&,
-                                    const std::vector<double>&,
-                                    const std::vector<double>&, std::size_t,
-                                    std::vector<double>&);
 
 template void assemble_btwb_btwx<float>(const std::vector<float>&,
                                         const std::vector<float>&,
