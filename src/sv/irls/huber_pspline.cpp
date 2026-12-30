@@ -31,7 +31,10 @@ HuberPSpline<Tin, Tcalc, Tout>::HuberPSpline(Tcalc lambda,
       m_h(h),
       m_auto_scale(auto_scale),
       m_max_iter(max_iter),
-      m_tol(tol) {}
+      m_tol(tol) {
+  // Precompute the h-dependent B-spline phase tables once per instance.
+  detail::prepare_pspline_phase(m_h, m_ws);
+}
 
 /**
  * @brief Convert an input series to the calculation type.
@@ -105,8 +108,9 @@ void HuberPSpline<Tin, Tcalc, Tout>::fit_calc(const std::vector<Tcalc>& x,
   Tcalc delta = m_delta;
   Tcalc sigma = Tcalc(0);
   resolve_delta(x, delta, sigma);
-  detail::irls_huber_pspline(x, m_lambda, m_h, delta, m_max_iter, m_tol, theta,
-                             b);
+  detail::prepare_pspline_buffers(x.size(), m_h, m_ws);
+  detail::irls_huber_pspline(x, m_lambda, m_h, delta, m_max_iter, m_tol, m_ws,
+                             theta, b);
 }
 
 /**
@@ -119,13 +123,10 @@ void HuberPSpline<Tin, Tcalc, Tout>::fit_calc(const std::vector<Tcalc>& x,
 template <typename Tin, typename Tcalc, typename Tout>
 std::vector<Tout> HuberPSpline<Tin, Tcalc, Tout>::fit(
     const std::vector<Tin>& x) const {
-  std::vector<Tcalc> xc;
-  std::vector<Tcalc> bc;
-  std::vector<Tcalc> theta;
   std::vector<Tout> out;
-  to_calc(x, xc);
-  fit_calc(xc, bc, theta);
-  to_out(bc, out);
+  to_calc(x, m_xc);
+  fit_calc(m_xc, m_bc, m_theta);
+  to_out(m_bc, out);
   return out;
 }
 

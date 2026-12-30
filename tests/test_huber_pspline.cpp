@@ -1,5 +1,6 @@
 #include <sv/irls/huber.hpp>
 #include <sv/irls/huber_pspline.hpp>
+#include <sv/irls/huber_tukey_pspline.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -67,4 +68,45 @@ TEST_CASE("Float HuberPSpline stays close to double at large lambda",
   }
   REQUIRE(ps_gap < 1e-3);
   REQUIRE(raw_gap > ps_gap);
+}
+
+/**
+ * @brief Repeated P-spline fit() calls reuse buffers without altering outputs.
+ *
+ * @detail Fits three different series (length 13, empty, and length 17 with
+ * an outlier) through one reused `HuberPSpline` instance and one reused
+ * `HuberTukeyPSpline` instance, and asserts each output matches a fresh
+ * smoother instance to 1e-12.
+ *
+ * Example: calling `fit({1, 2, 13, 4})` after `fit(x_17)` gives the same
+ * smoothed line as a brand-new `HuberPSpline` instance.
+ */
+TEST_CASE("Reusing HuberPSpline and HuberTukeyPSpline matches fresh instances",
+          "[huber_pspline]") {
+  const std::vector<double> a{1.0, 2.0, 3.0, 15.0, 5.0, 6.0, 7.0,
+                              8.0, 9.0, 10.0, 11.0, 12.0, 13.0};
+  const std::vector<double> empty;
+  const std::vector<double> c{2.0, 4.0, 6.0, 8.0, 10.0, 30.0, 14.0, 16.0, 18.0,
+                              20.0, 22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 34.0};
+
+  const sv::irls::HuberPSpline<double> hp_reused(25.0, 1.0, 4);
+  const sv::irls::HuberTukeyPSpline<double> htp_reused(25.0, 1.0, 3.5, 4);
+
+  for (const auto& x : {a, empty, c, a}) {
+    const auto got_hp = hp_reused.fit(x);
+    const auto expect_hp = sv::irls::HuberPSpline<double>(25.0, 1.0, 4).fit(x);
+    REQUIRE(got_hp.size() == expect_hp.size());
+    for (std::size_t i = 0; i < got_hp.size(); ++i) {
+      REQUIRE_THAT(got_hp[i], Catch::Matchers::WithinAbs(expect_hp[i], 1e-12));
+    }
+
+    const auto got_htp = htp_reused.fit(x);
+    const auto expect_htp =
+        sv::irls::HuberTukeyPSpline<double>(25.0, 1.0, 3.5, 4).fit(x);
+    REQUIRE(got_htp.size() == expect_htp.size());
+    for (std::size_t i = 0; i < got_htp.size(); ++i) {
+      REQUIRE_THAT(got_htp[i],
+                   Catch::Matchers::WithinAbs(expect_htp[i], 1e-12));
+    }
+  }
 }

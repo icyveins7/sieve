@@ -1,5 +1,6 @@
 #pragma once
 
+#include <sv/detail/pspline_buffers.hpp>
 #include <sv/irls/constants.hpp>
 
 #include <cstddef>
@@ -69,6 +70,10 @@ class HuberPSpline {
   /**
    * @brief Fit a Huber P-spline background to a 1D series.
    *
+   * @detail Each instance reuses internal phase tables and scratch
+   * buffers across calls, so concurrent `fit()` calls must not share the
+   * same `HuberPSpline` object.
+   *
    * @param[in] x  Input series.
    *
    * @return Background estimate of the same length as `x`.
@@ -120,6 +125,12 @@ class HuberPSpline {
   bool m_auto_scale;
   int m_max_iter;
   Tcalc m_tol;
+
+  // Instance-owned phase tables and scratch buffers reused across fit() calls.
+  mutable detail::PsplineBuffers<Tcalc> m_ws;
+  mutable std::vector<Tcalc> m_xc;
+  mutable std::vector<Tcalc> m_bc;
+  mutable std::vector<Tcalc> m_theta;
 };
 
 }  // namespace irls

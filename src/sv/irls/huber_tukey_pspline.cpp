@@ -57,31 +57,28 @@ void HuberTukeyPSpline<Tin, Tcalc, Tout>::resolve_c(Tcalc sigma,
 template <typename Tin, typename Tcalc, typename Tout>
 std::vector<Tout> HuberTukeyPSpline<Tin, Tcalc, Tout>::fit(
     const std::vector<Tin>& x) const {
-  std::vector<Tcalc> xc;
-  std::vector<Tcalc> bh;
-  std::vector<Tcalc> bt;
-  std::vector<Tcalc> theta;
   std::vector<Tout> out;
-  this->to_calc(x, xc);
-  if (xc.empty()) {
+  this->to_calc(x, this->m_xc);
+  if (this->m_xc.empty()) {
     return out;
   }
 
   Tcalc delta = this->m_delta;
   Tcalc sigma = Tcalc(0);
-  this->resolve_delta(xc, delta, sigma);
+  this->resolve_delta(this->m_xc, delta, sigma);
 
-  // One set of phase tables for the ordinary start, Huber loop, and Tukey finish.
-  detail::PsplineBuffers<Tcalc> ws;
-  detail::prepare_pspline_buffers(xc.size(), this->m_h, ws);
-  detail::irls_huber_pspline(xc, this->m_lambda, this->m_h, delta,
-                             this->m_max_iter, this->m_tol, ws, theta, bh);
+  // Reuse instance phase tables and scratch across Huber, Tukey, and repeated calls.
+  detail::prepare_pspline_buffers(this->m_xc.size(), this->m_h, this->m_ws);
+  detail::irls_huber_pspline(this->m_xc, this->m_lambda, this->m_h, delta,
+                             this->m_max_iter, this->m_tol, this->m_ws,
+                             this->m_theta, m_bh);
 
   Tcalc c = m_c;
   resolve_c(sigma, c);
-  detail::irls_tukey_pspline(xc, this->m_lambda, this->m_h, c, bh,
-                             this->m_max_iter, this->m_tol, ws, theta, bt);
-  this->to_out(bt, out);
+  detail::irls_tukey_pspline(this->m_xc, this->m_lambda, this->m_h, c, m_bh,
+                             this->m_max_iter, this->m_tol, this->m_ws,
+                             this->m_theta, this->m_bc);
+  this->to_out(this->m_bc, out);
   return out;
 }
 

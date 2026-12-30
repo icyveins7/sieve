@@ -63,6 +63,7 @@ class HuberTukeyPSpline : public HuberPSpline<Tin, Tcalc, Tout> {
   void resolve_c(Tcalc sigma, Tcalc& c) const;
 
   Tcalc m_c;
+  mutable std::vector<Tcalc> m_bh;
 };
 
 }  // namespace irls

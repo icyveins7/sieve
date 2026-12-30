@@ -32,24 +32,51 @@ void add_pspline_penalty(const PsplineBuffers<T>& ws,
   }
 }
 
+/**
+ * @brief Build only the cubic B-spline phase tables for knot spacing h.
+ *
+ * @param[in]  h   Positive integer knot spacing in samples.
+ * @param[out] ws  Buffers whose phase tables are filled for h.
+ */
+template <typename T>
+void prepare_pspline_phase(std::size_t h, PsplineBuffers<T>& ws) {
+  if (ws.m_h == h) {
+    return;
+  }
+  cubic_phase_table(h, ws.m_phase_v);
+  cubic_phase_products(ws.m_phase_v, h, ws.m_phase_t);
+  ws.m_h = h;
+  // Invalidate N-dependent penalty and solve sizes because h changed.
+  ws.m_n = 0;
+  ws.m_n_coef = 0;
+}
+
 template <typename T>
 void prepare_pspline_buffers(std::size_t n, std::size_t h,
                              PsplineBuffers<T>& ws) {
-  ws.m_h = h;
+  const bool same_h = (ws.m_h == h);
+  if (!same_h) {
+    prepare_pspline_phase(h, ws);
+  }
+  if (same_h && ws.m_n == n) {
+    return;
+  }
   ws.m_n = n;
   if (n == 0) {
     ws.m_n_coef = 0;
     return;
   }
-  cubic_phase_table(h, ws.m_phase_v);
-  cubic_phase_products(ws.m_phase_v, h, ws.m_phase_t);
   ws.m_n_coef = cubic_bspline_n_coef(n, h);
   gram_d2_bands(ws.m_n_coef, ws.m_penalty_diag, ws.m_penalty_od1,
                 ws.m_penalty_od2);
-  ws.m_ab.assign(4 * ws.m_n_coef, T(0));
-  ws.m_rhs.assign(ws.m_n_coef, T(0));
-  ws.m_factor.assign(4 * ws.m_n_coef, T(0));
-  ws.m_y.assign(ws.m_n_coef, T(0));
+  ws.m_ab.resize(4 * ws.m_n_coef);
+  ws.m_rhs.resize(ws.m_n_coef);
+  ws.m_factor.resize(4 * ws.m_n_coef);
+  ws.m_y.resize(ws.m_n_coef);
+  ws.m_w.resize(n);
+  ws.m_r.resize(n);
+  ws.m_b_new.resize(n);
+  ws.m_theta_new.resize(ws.m_n_coef);
 }
 
 template <typename T>
@@ -93,12 +120,13 @@ void irls_huber_pspline(const std::vector<T>& x,
     return;
   }
 
-  std::vector<T> w(n, T(1));
+  std::vector<T>& w = ws.m_w;
+  std::fill(w.begin(), w.end(), T(1));
   solve_pspline(x, w, lambda, h, ws, theta, b);
 
-  std::vector<T> r(n);
-  std::vector<T> b_new;
-  std::vector<T> theta_new;
+  std::vector<T>& r = ws.m_r;
+  std::vector<T>& b_new = ws.m_b_new;
+  std::vector<T>& theta_new = ws.m_theta_new;
   for (int k = 0; k < max_iter; ++k) {
     for (std::size_t i = 0; i < n; ++i) {
       r[i] = x[i] - b[i];
@@ -130,6 +158,10 @@ void irls_huber_pspline(const std::vector<T>& x,
   prepare_pspline_buffers(x.size(), h, ws);
   irls_huber_pspline(x, lambda, h, delta, max_iter, tol, ws, theta, b);
 }
+
+template void prepare_pspline_phase<float>(std::size_t, PsplineBuffers<float>&);
+template void prepare_pspline_phase<double>(std::size_t,
+                                            PsplineBuffers<double>&);
 
 template void prepare_pspline_buffers<float>(std::size_t, std::size_t,
                                              PsplineBuffers<float>&);
@@ -178,21 +210,23 @@ void irls_tukey_pspline(const std::vector<T>& x,
                         std::vector<T>& b) {
   const std::size_t n = x.size();
   b = b0;
-  std::vector<T> w(n, T(1));
-  std::vector<T> r(n);
-  std::vector<T> b_new;
+  std::vector<T>& w = ws.m_w;
+  std::vector<T>& r = ws.m_r;
+  std::vector<T>& b_new = ws.m_b_new;
+  std::vector<T>& theta_new = ws.m_theta_new;
   const T floor = tukey_weight_floor<T>();
   for (int k = 0; k < max_iter; ++k) {
     for (std::size_t i = 0; i < n; ++i) {
       r[i] = x[i] - b[i];
     }
     tukey_weights(r, c, floor, w);
-    solve_pspline(x, w, lambda, h, ws, theta, b_new);
+    solve_pspline(x, w, lambda, h, ws, theta_new, b_new);
     T db = T(0);
     for (std::size_t i = 0; i < n; ++i) {
       db = std::max(db, std::abs(b_new[i] - b[i]));
     }
     b.swap(b_new);
+    theta.swap(theta_new);
     if (db < tol) {
       break;
     }

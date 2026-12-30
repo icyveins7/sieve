@@ -1,5 +1,7 @@
 #pragma once
 
+#include <sv/detail/pspline_buffers.hpp>
+
 #include <cstddef>
 #include <vector>
 
@@ -7,33 +9,16 @@ namespace sv {
 namespace detail {
 
 /**
- * @brief Phase tables and solve buffers reused across one P-spline fit.
+ * @brief Build only the cubic B-spline phase tables for knot spacing h.
  *
- * @detail The cubic phase tables depend only on h, so they are built
- * once. The band matrix, right-hand side, penalty bands, and Cholesky
- * workspace keep their storage across the ordinary start and the Huber
- * loop.
- *
- * @tparam T  Floating-point calculation type.
+ * @param[in]  h   Positive integer knot spacing in samples.
+ * @param[out] ws  Buffers whose phase tables are filled for h.
  */
 template <typename T>
-struct PsplineBuffers {
-  std::vector<T> m_phase_v;
-  std::vector<T> m_phase_t;
-  std::size_t m_h = 0;
-  std::size_t m_n = 0;
-  std::size_t m_n_coef = 0;
-  std::vector<T> m_penalty_diag;
-  std::vector<T> m_penalty_od1;
-  std::vector<T> m_penalty_od2;
-  std::vector<T> m_ab;
-  std::vector<T> m_rhs;
-  std::vector<T> m_factor;
-  std::vector<T> m_y;
-};
+void prepare_pspline_phase(std::size_t h, PsplineBuffers<T>& ws);
 
 /**
- * @brief Build the phase tables and size the buffers for one fit.
+ * @brief Build missing phase tables and size buffers for length N and spacing h.
  *
  * @param[in]  n   Series length N.
  * @param[in]  h   Positive integer knot spacing in samples.
