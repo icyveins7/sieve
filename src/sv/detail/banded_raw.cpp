@@ -29,6 +29,12 @@ void cholesky_hepta_solve(const std::vector<T>& ab,
 /**
  * @brief Banded SPD solve that reuses caller-owned factor workspace.
  *
+ * @detail Dedicated unrolled Cholesky paths for `KD = 2` and `KD = 3`
+ * (falling back to the generic loop otherwise). Early benchmarks in
+ * `benchmarks/BENCHMARKS.md` across `N` in `{10^3, 10^4, 10^5, 10^6}`
+ * showed that replacing this solver with LAPACK `?pbsv` was strictly
+ * slower across every tested size (~2.1–4.4× slower for `KD = 2`).
+ *
  * @param[in]  ab      Upper band storage of A, length (KD+1) N.
  * @param[in]  rhs     Right-hand side, length N.
  * @param[out] x       Solution of A x = rhs, length N.
@@ -223,6 +229,11 @@ void cholesky_hepta_solve(const std::vector<T>& ab,
 
 /**
  * @brief Solve a symmetric positive-definite banded system.
+ *
+ * @detail Convenience overload that allocates temporary `factor` and `y`
+ * workspace and delegates to the workspace-reusing `cholesky_band_solve`
+ * (kept instead of LAPACK `?pbsv`, which was strictly slower across
+ * `N = 10^3..10^6` in `benchmarks/BENCHMARKS.md`).
  *
  * @param[in]  ab   Upper band storage of A, length (KD+1) N.
  * @param[in]  rhs  Right-hand side, length N.

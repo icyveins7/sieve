@@ -42,15 +42,12 @@ The test binary is also `./build/tests/sieve_tests`.
 | `SIEVE_BUILD_EXAMPLES` | `ON` | Build example programs | — |
 | `SIEVE_BUILD_TESTS` | `OFF` | Build Catch2 tests | Catch2 v3 |
 | `SIEVE_BUILD_BENCHMARKS` | `OFF` | Build Catch2 benchmarks | Catch2 v3 |
-| `SIEVE_USE_LAPACK` | `OFF` | Use LAPACK for the banded SPD solve | LAPACK / OpenBLAS |
 
 Enable options with `-D`:
 
 ```
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSIEVE_BUILD_TESTS=ON
 ```
-
-Leave `SIEVE_USE_LAPACK` off. The built-in pentadiagonal solver is faster for this problem; see [benchmarks/BENCHMARKS.md](benchmarks/BENCHMARKS.md).
 
 ## Usage
 

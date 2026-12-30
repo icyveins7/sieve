@@ -95,7 +95,11 @@ void gram_d2_bands(std::size_t n,
  *
  * Explicit instantiations: `KD = 2` (pentadiagonal Whittaker) and
  * `KD = 3` (cubic P-spline Gram matrix), each for `float` and `double`.
- * The raw solver uses a dedicated path for each of those bandwidths.
+ * The raw solver uses a dedicated unrolled path for each of those
+ * bandwidths. Early benchmarks (`benchmarks/BENCHMARKS.md`, `N` in
+ * `{10^3, 10^4, 10^5, 10^6}`) showed that replacing this path with
+ * LAPACK `?pbsv` was strictly slower across all tested sizes (~2.1–4.4×
+ * slower for `KD = 2`).
  * The generic `KD` loop is currently unused by the library and is kept
  * as a reference and as a possible benchmark check.
  *
