@@ -90,6 +90,30 @@ class HuberPSpline {
    */
   virtual std::vector<Tout> fit(const std::vector<Tin>& x) const;
 
+  /**
+   * @brief Fit a Huber P-spline background in padded chunks.
+   *
+   * @detail Splits `x` into contiguous output chunks of at most
+   * `chunk_size` samples, extends each chunk by up to `pad` context
+   * samples on each side, runs the P-spline fit on each padded window,
+   * and stitches the interior slices. Quiet chunks can exit IRLS early
+   * instead of waiting on distant outliers, while `pad >= 3 * L_c` keeps
+   * chunk-seam differences near `tol`.
+   *
+   * When `auto_scale` is true, each padded chunk estimates its own δ
+   * from its local MAD scale. Like `fit()`, concurrent calls must not
+   * share the same `HuberPSpline` instance.
+   *
+   * @param[in] x           Input series.
+   * @param[in] chunk_size  Maximum interior samples per chunk. Must be > 0.
+   * @param[in] pad         Overlap samples added to each side of a chunk.
+   *
+   * @return Stitched background estimate of the same length as `x`.
+   */
+  std::vector<Tout> fit_chunked(const std::vector<Tin>& x,
+                                std::size_t chunk_size,
+                                std::size_t pad) const;
+
  protected:
   /**
    * @brief Convert an input series to the calculation type.

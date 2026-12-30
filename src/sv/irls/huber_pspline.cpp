@@ -3,6 +3,7 @@
 #include "sv/detail/pspline_irls.hpp"
 #include "sv/detail/robust.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <stdexcept>
 
@@ -127,6 +128,51 @@ std::vector<Tout> HuberPSpline<Tin, Tcalc, Tout>::fit(
   to_calc(x, m_xc);
   fit_calc(m_xc, m_bc, m_theta);
   to_out(m_bc, out);
+  return out;
+}
+
+/**
+ * @brief Fit a Huber P-spline background in padded chunks.
+ *
+ * @param[in] x           Input series.
+ * @param[in] chunk_size  Maximum interior samples per chunk. Must be > 0.
+ * @param[in] pad         Overlap samples added to each side of a chunk.
+ *
+ * @return Stitched background estimate of the same length as `x`.
+ */
+template <typename Tin, typename Tcalc, typename Tout>
+std::vector<Tout> HuberPSpline<Tin, Tcalc, Tout>::fit_chunked(
+    const std::vector<Tin>& x,
+    std::size_t chunk_size,
+    std::size_t pad) const {
+  if (chunk_size == 0) {
+    throw std::invalid_argument(
+        "sv::irls::HuberPSpline::fit_chunked: chunk_size must be positive");
+  }
+  const std::size_t n = x.size();
+  if (n <= chunk_size) {
+    return fit(x);
+  }
+
+  std::vector<Tout> out(n);
+  for (std::size_t start = 0; start < n; start += chunk_size) {
+    const std::size_t stop = std::min(n, start + chunk_size);
+    const std::size_t lo = (start > pad) ? (start - pad) : 0;
+    const std::size_t hi = std::min(n, stop + pad);
+    const std::size_t len = hi - lo;
+
+    // Convert only the current padded window into m_xc and stitch the interior.
+    m_xc.resize(len);
+    for (std::size_t i = 0; i < len; ++i) {
+      m_xc[i] = static_cast<Tcalc>(x[lo + i]);
+    }
+    fit_calc(m_xc, m_bc, m_theta);
+    const std::size_t offset = start - lo;
+    const std::size_t count = stop - start;
+    for (std::size_t i = 0; i < count; ++i) {
+      out[start + i] = static_cast<Tout>(m_bc[offset + i]);
+    }
+  }
   return out;
 }
 

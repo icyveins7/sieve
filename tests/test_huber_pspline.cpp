@@ -1,3 +1,4 @@
+#include <sv/irls/cutoff.hpp>
 #include <sv/irls/huber.hpp>
 #include <sv/irls/huber_pspline.hpp>
 #include <sv/irls/huber_tukey_pspline.hpp>
@@ -6,6 +7,7 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <cmath>
+#include <stdexcept>
 #include <vector>
 
 /**
@@ -109,4 +111,40 @@ TEST_CASE("Reusing HuberPSpline and HuberTukeyPSpline matches fresh instances",
                    Catch::Matchers::WithinAbs(expect_htp[i], 1e-12));
     }
   }
+}
+
+/**
+ * @brief Chunked P-spline fit with 3*Lc overlap matches full-series fit().
+ *
+ * @detail Builds a length-2000 smooth sinusoid with an injected -50 dip near
+ * sample 510 (near a 500-sample chunk seam) and a narrow spike at 1400. With
+ * Lc = 60, h = 6, and pad = 3 * Lc = 180, asserts `fit_chunked(x, 500, 180)`
+ * matches full-series `fit(x)` within 1e-3 everywhere, and that chunk_size=0
+ * throws `std::invalid_argument`.
+ */
+TEST_CASE("Chunked HuberPSpline with 3*Lc overlap matches full-series fit",
+          "[huber_pspline]") {
+  const std::size_t n = 2000;
+  std::vector<double> x(n);
+  for (std::size_t i = 0; i < n; ++i) {
+    x[i] = 10.0 * std::sin(2.0 * sv::irls::kPi * static_cast<double>(i) / 400.0);
+  }
+  for (std::size_t i = 500; i < 525; ++i) {
+    x[i] -= 50.0;
+  }
+  x[1400] += 30.0;
+
+  const double lc = 60.0;
+  const double lam = sv::irls::lambda_from_cutoff(lc);
+  const sv::irls::HuberPSpline<double> smoother(lam, 0.5, 6, false, 80, 1e-6);
+  const auto full = smoother.fit(x);
+  const auto chunked = smoother.fit_chunked(x, 500, 180);
+
+  REQUIRE(chunked.size() == full.size());
+  double max_diff = 0.0;
+  for (std::size_t i = 0; i < n; ++i) {
+    max_diff = std::max(max_diff, std::abs(chunked[i] - full[i]));
+  }
+  REQUIRE(max_diff < 1e-3);
+  REQUIRE_THROWS_AS(smoother.fit_chunked(x, 0, 10), std::invalid_argument);
 }
