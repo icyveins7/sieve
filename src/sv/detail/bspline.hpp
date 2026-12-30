@@ -94,6 +94,28 @@ void assemble_btwx(const std::vector<T>& phase_v,
                    std::vector<T>& rhs);
 
 /**
+ * @brief Assemble both Bᵀ W B and Bᵀ W x in a single pass over the samples.
+ *
+ * @tparam T  Floating-point calculation type.
+ *
+ * @param[in]  phase_v  Phase basis values, length 4 h.
+ * @param[in]  phase_t  Phase products, length 10 h.
+ * @param[in]  w        Sample weights, length N.
+ * @param[in]  x        Observations, length N.
+ * @param[in]  h        Positive integer knot spacing.
+ * @param[out] ab       Upper band storage, length 4 K.
+ * @param[out] rhs      Bᵀ W x, length K.
+ */
+template <typename T>
+void assemble_btwb_btwx(const std::vector<T>& phase_v,
+                        const std::vector<T>& phase_t,
+                        const std::vector<T>& w,
+                        const std::vector<T>& x,
+                        std::size_t h,
+                        std::vector<T>& ab,
+                        std::vector<T>& rhs);
+
+/**
  * @brief Evaluate b = B θ from the phase table.
  *
  * @detail `b` must already have length N. Sample `i` uses interval

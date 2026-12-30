@@ -158,6 +158,84 @@ void assemble_btwx(const std::vector<T>& phase_v,
 }
 
 template <typename T>
+void assemble_btwb_btwx(const std::vector<T>& phase_v,
+                        const std::vector<T>& phase_t,
+                        const std::vector<T>& w,
+                        const std::vector<T>& x,
+                        std::size_t h,
+                        std::vector<T>& ab,
+                        std::vector<T>& rhs) {
+  const std::size_t n = w.size();
+  const std::size_t n_coef = cubic_bspline_n_coef(n, h);
+  if (ab.size() != 4 * n_coef) {
+    ab.resize(4 * n_coef);
+  }
+  if (rhs.size() != n_coef) {
+    rhs.resize(n_coef);
+  }
+  std::fill(ab.begin(), ab.end(), T(0));
+  std::fill(rhs.begin(), rhs.end(), T(0));
+  if (n == 0) {
+    return;
+  }
+
+  const std::size_t n_interval = (n - 1) / h + 1;
+  const T* ph_v = phase_v.data();
+  const T* ph_t = phase_t.data();
+  for (std::size_t j = 0; j < n_interval; ++j) {
+    const std::size_t start = j * h;
+    const std::size_t count = std::min(h, n - start);
+    T g[10] = {};
+    T r_acc[4] = {};
+    // Accumulate both the 10 Gram products and 4 RHS terms per interval in one sweep.
+    for (std::size_t p = 0; p < count; ++p) {
+      const T wi = w[start + p];
+      const T wx = wi * x[start + p];
+      const T* pt = ph_t + 10 * p;
+      const T* pv = ph_v + 4 * p;
+      for (std::size_t k = 0; k < 10; ++k) {
+        g[k] += wi * pt[k];
+      }
+      r_acc[0] += wx * pv[0];
+      r_acc[1] += wx * pv[1];
+      r_acc[2] += wx * pv[2];
+      r_acc[3] += wx * pv[3];
+    }
+
+    if (j + 3 < n_coef) {
+      // Interior interval: all four knot columns j..j+3 lie inside [0, n_coef).
+      T* c0 = ab.data() + j * 4;
+      T* c1 = c0 + 4;
+      T* c2 = c0 + 8;
+      T* c3 = c0 + 12;
+      c0[3] += g[0];
+      c1[2] += g[1];
+      c2[1] += g[2];
+      c3[0] += g[3];
+      c1[3] += g[4];
+      c2[2] += g[5];
+      c3[1] += g[6];
+      c2[3] += g[7];
+      c3[2] += g[8];
+      c3[3] += g[9];
+
+      rhs[j] += r_acc[0];
+      rhs[j + 1] += r_acc[1];
+      rhs[j + 2] += r_acc[2];
+      rhs[j + 3] += r_acc[3];
+    } else {
+      scatter_interval_gram(j, g, n_coef, ab);
+      for (int a = 0; a < 4; ++a) {
+        const std::size_t col = j + static_cast<std::size_t>(a);
+        if (col < n_coef) {
+          rhs[col] += r_acc[a];
+        }
+      }
+    }
+  }
+}
+
+template <typename T>
 void apply_bspline(const std::vector<T>& phase_v,
                    std::size_t h,
                    const std::vector<T>& theta,
@@ -167,17 +245,34 @@ void apply_bspline(const std::vector<T>& phase_v,
   if (n == 0 || h == 0) {
     return;
   }
-  for (std::size_t i = 0; i < n; ++i) {
-    const std::size_t j = i / h;
-    const std::size_t p = i % h;
-    T s = T(0);
-    for (int a = 0; a < 4; ++a) {
-      const std::size_t col = j + static_cast<std::size_t>(a);
-      if (col < n_coef) {
-        s += phase_v[4 * p + static_cast<std::size_t>(a)] * theta[col];
+  const std::size_t n_interval = (n - 1) / h + 1;
+  const T* ph_v = phase_v.data();
+  const T* th = theta.data();
+  for (std::size_t j = 0; j < n_interval; ++j) {
+    const std::size_t start = j * h;
+    const std::size_t count = std::min(h, n - start);
+    T* out = b.data() + start;
+    if (j + 3 < n_coef) {
+      // Interior interval: unrolled 4-term dot product with no per-sample division.
+      const T t0 = th[j];
+      const T t1 = th[j + 1];
+      const T t2 = th[j + 2];
+      const T t3 = th[j + 3];
+      for (std::size_t p = 0; p < count; ++p) {
+        const T* pv = ph_v + 4 * p;
+        out[p] = pv[0] * t0 + pv[1] * t1 + pv[2] * t2 + pv[3] * t3;
+      }
+    } else {
+      const std::size_t a_max = std::min<std::size_t>(4, n_coef - j);
+      for (std::size_t p = 0; p < count; ++p) {
+        const T* pv = ph_v + 4 * p;
+        T s = T(0);
+        for (std::size_t a = 0; a < a_max; ++a) {
+          s += pv[a] * th[j + a];
+        }
+        out[p] = s;
       }
     }
-    b[i] = s;
   }
 }
 
@@ -204,6 +299,19 @@ template void assemble_btwx<double>(const std::vector<double>&,
                                     const std::vector<double>&,
                                     const std::vector<double>&, std::size_t,
                                     std::vector<double>&);
+
+template void assemble_btwb_btwx<float>(const std::vector<float>&,
+                                        const std::vector<float>&,
+                                        const std::vector<float>&,
+                                        const std::vector<float>&, std::size_t,
+                                        std::vector<float>&,
+                                        std::vector<float>&);
+template void assemble_btwb_btwx<double>(const std::vector<double>&,
+                                         const std::vector<double>&,
+                                         const std::vector<double>&,
+                                         const std::vector<double>&,
+                                         std::size_t, std::vector<double>&,
+                                         std::vector<double>&);
 
 template void apply_bspline<float>(const std::vector<float>&, std::size_t,
                                    const std::vector<float>&,

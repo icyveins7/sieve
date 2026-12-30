@@ -31,7 +31,6 @@ struct PsplineBuffers {
   std::vector<T> m_factor;
   std::vector<T> m_y;
   std::vector<T> m_w;
-  std::vector<T> m_r;
   std::vector<T> m_b_new;
   std::vector<T> m_theta_new;
 };

@@ -108,6 +108,18 @@ TEST_CASE("B-spline Gram bands and right-hand side match dense products",
   REQUIRE_THAT(ab[0 + 3 * 4],
                Catch::Matchers::WithinAbs(0.0006218804253472222, 1e-12));
 
+  std::vector<double> ab_fused;
+  std::vector<double> rhs_fused;
+  sv::detail::assemble_btwb_btwx(phase_v, phase_t, w, x, 4, ab_fused, rhs_fused);
+  REQUIRE(ab_fused.size() == ab.size());
+  REQUIRE(rhs_fused.size() == rhs.size());
+  for (std::size_t i = 0; i < ab.size(); ++i) {
+    REQUIRE_THAT(ab_fused[i], Catch::Matchers::WithinAbs(ab[i], 1e-12));
+  }
+  for (std::size_t i = 0; i < rhs.size(); ++i) {
+    REQUIRE_THAT(rhs_fused[i], Catch::Matchers::WithinAbs(rhs[i], 1e-12));
+  }
+
   const std::vector<double> theta{1.0, 2.0, 3.0, 4.0, 5.0, 6.0};
   std::vector<double> b(13, 0.0);
   sv::detail::apply_bspline(phase_v, 4, theta, b);

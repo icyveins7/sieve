@@ -74,7 +74,6 @@ void prepare_pspline_buffers(std::size_t n, std::size_t h,
   ws.m_factor.resize(4 * ws.m_n_coef);
   ws.m_y.resize(ws.m_n_coef);
   ws.m_w.resize(n);
-  ws.m_r.resize(n);
   ws.m_b_new.resize(n);
   ws.m_theta_new.resize(ws.m_n_coef);
 }
@@ -93,8 +92,7 @@ void solve_pspline(const std::vector<T>& x,
     return;
   }
 
-  assemble_btwb(ws.m_phase_t, w, h, ws.m_ab);
-  assemble_btwx(ws.m_phase_v, w, x, h, ws.m_rhs);
+  assemble_btwb_btwx(ws.m_phase_v, ws.m_phase_t, w, x, h, ws.m_ab, ws.m_rhs);
   const T hf = static_cast<T>(h);
   const T lambda_knot = lambda / (hf * hf * hf);
   add_pspline_penalty(ws, lambda_knot, ws.m_ab);
@@ -124,14 +122,14 @@ void irls_huber_pspline(const std::vector<T>& x,
   std::fill(w.begin(), w.end(), T(1));
   solve_pspline(x, w, lambda, h, ws, theta, b);
 
-  std::vector<T>& r = ws.m_r;
   std::vector<T>& b_new = ws.m_b_new;
   std::vector<T>& theta_new = ws.m_theta_new;
   for (int k = 0; k < max_iter; ++k) {
+    // Compute Huber weights directly from x - b without an intermediate residual array.
     for (std::size_t i = 0; i < n; ++i) {
-      r[i] = x[i] - b[i];
+      const T a = std::abs(x[i] - b[i]);
+      w[i] = delta / std::max(a, delta);
     }
-    huber_weights(r, delta, w);
     solve_pspline(x, w, lambda, h, ws, theta_new, b_new);
     T db = T(0);
     for (std::size_t i = 0; i < n; ++i) {
@@ -211,15 +209,22 @@ void irls_tukey_pspline(const std::vector<T>& x,
   const std::size_t n = x.size();
   b = b0;
   std::vector<T>& w = ws.m_w;
-  std::vector<T>& r = ws.m_r;
   std::vector<T>& b_new = ws.m_b_new;
   std::vector<T>& theta_new = ws.m_theta_new;
   const T floor = tukey_weight_floor<T>();
   for (int k = 0; k < max_iter; ++k) {
+    // Compute floored Tukey biweight weights directly from x - b.
     for (std::size_t i = 0; i < n; ++i) {
-      r[i] = x[i] - b[i];
+      const T ri = x[i] - b[i];
+      const T a = std::abs(ri);
+      T wi = T(0);
+      if (a < c) {
+        const T u = ri / c;
+        const T t = T(1) - u * u;
+        wi = t * t;
+      }
+      w[i] = std::max(wi, floor);
     }
-    tukey_weights(r, c, floor, w);
     solve_pspline(x, w, lambda, h, ws, theta_new, b_new);
     T db = T(0);
     for (std::size_t i = 0; i < n; ++i) {
